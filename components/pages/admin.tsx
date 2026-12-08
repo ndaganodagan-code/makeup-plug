@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { claimOwner, demoAdminHint, importStarterContent, isDemo, needsStarterContent, resetDemo, signIn, signOut } from "@/lib/db";
+import { demoAdminHint, isDemo, resetDemo, signIn, signOut } from "@/lib/db";
 import { IMG } from "@/lib/seed";
 import { useStore } from "@/lib/store";
 import { Spinner } from "../ui";
@@ -106,16 +106,8 @@ export default function AdminPage() {
 
 function AdminLogin() {
   const { refreshUser, toast, user } = useStore();
-  const [claiming, setClaiming] = useState(false);
-  const claim = async () => {
-    setClaiming(true);
-    try {
-      await claimOwner();
-      await refreshUser();
-      if (await needsStarterContent()) { await importStarterContent(); toast("Welcome! Your shop, services and gallery are loaded."); }
-    } catch (err) { toast((err as Error).message, "err"); }
-    setClaiming(false);
-  };
+  const [f, setF] = useState(isDemo ? { email: demoAdminHint.email, password: "" } : { email: "", password: "" });
+  const [busy, setBusy] = useState(false);
   if (!isDemo && user && user.role !== "admin") {
     return (
       <div className="grain relative grid min-h-screen place-items-center bg-espresso p-5">
@@ -123,15 +115,12 @@ function AdminLogin() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={IMG.mark} alt="" className="mx-auto h-14" />
           <h1 className="mt-4 text-3xl">Signed in as {user.email}</h1>
-          <p className="mt-3 text-sm text-cocoa/70">This account isn&apos;t an admin yet. If you are setting up the shop for the first time, make this account the owner.</p>
-          <button className="btn btn-primary mt-5 w-full" disabled={claiming} onClick={claim}>{claiming ? <Spinner /> : "Make me the owner"}</button>
-          <button className="mt-3 text-sm underline" onClick={async () => { await signOut(); await refreshUser(); }}>Use a different account</button>
+          <p className="mt-3 text-sm text-cocoa/70">This account doesn&apos;t have admin access. Ask the shop owner to give it access.</p>
+          <button className="btn btn-primary mt-5 w-full" onClick={async () => { await signOut(); await refreshUser(); }}>Use a different account</button>
         </div>
       </div>
     );
   }
-  const [f, setF] = useState(isDemo ? { email: demoAdminHint.email, password: "" } : { email: "", password: "" });
-  const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true);
     try {
