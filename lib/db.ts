@@ -538,6 +538,10 @@ export async function myOrders(email: string): Promise<Order[]> {
   return snap.docs.map((d) => d.data() as Order).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+/** First-time setup: makes the signed-in person the owner (only works while the shop has no admin). */
+export async function claimOwner() {
+  await api<{ ok: boolean }>("/api/claim-admin", {});
+}
 /** First run on Firebase: copy the built-in services, course, handbags, gallery and settings into Firestore (admin only). */
 export async function needsStarterContent(): Promise<boolean> {
   if (isDemo) return false;
