@@ -1,6 +1,7 @@
 /**
  * Server-only Firebase Admin (runs in Vercel API routes, never in the browser).
- * Needs FIREBASE_SERVICE_ACCOUNT = the whole service-account JSON (Firebase console →
+ * On Firebase App Hosting it uses the built-in Google credentials. On Vercel it needs
+ * FIREBASE_SERVICE_ACCOUNT = the whole service-account JSON (Firebase console →
  * Project settings → Service accounts → Generate new private key), pasted into Vercel env vars.
  */
 import "server-only";
@@ -14,7 +15,8 @@ function adminApp(): App {
   if (getApps()[0]) return (app = getApps()[0]!);
   if (process.env.FIRESTORE_EMULATOR_HOST) return (app = initializeApp({ projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID }));
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
-  if (!raw) throw new Error("Server is not configured (FIREBASE_SERVICE_ACCOUNT missing).");
+  // On Firebase App Hosting (Google Cloud) the server already has credentials: no key needed.
+  if (!raw) return (app = initializeApp({ projectId: process.env.GCLOUD_PROJECT || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "makeup-plug-256" }));
   const sa = JSON.parse(raw);
   if (sa.private_key) sa.private_key = String(sa.private_key).replace(/\\n/g, "\n");
   return (app = initializeApp({ credential: cert(sa) }));

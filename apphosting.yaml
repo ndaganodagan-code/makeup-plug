@@ -1,0 +1,16 @@
+# Firebase App Hosting (Google Cloud): builds this Next.js app from GitHub on every push to main.
+runConfig:
+  minInstances: 0
+  maxInstances: 4
+  memoryMiB: 512
+  concurrency: 80
+env:
+  - variable: NEXT_PUBLIC_SITE_URL
+    value: https://makeup-plug-256.web.app
+  # Add these once Flutterwave is set up (firebase apphosting:secrets:set FLW_SECRET_KEY, etc.):
+  # - variable: NEXT_PUBLIC_FLW_PUBLIC_KEY
+  #   value: FLWPUBK-...
+  # - variable: FLW_SECRET_KEY
+  #   secret: FLW_SECRET_KEY
+  # - variable: FLW_SECRET_HASH
+  #   secret: FLW_SECRET_HASH
