@@ -139,7 +139,7 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error || "Something went wrong. Please try again.");
+  if (!res.ok) throw new Error((data as { error?: string }).error || `Something went wrong (server error ${res.status}). Please try again.`);
   return data as T;
 }
 

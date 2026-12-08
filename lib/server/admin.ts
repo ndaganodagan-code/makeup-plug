@@ -6,7 +6,7 @@
  */
 import "server-only";
 import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
+import { createRemoteJWKSet, decodeJwt, jwtVerify } from "jose";
 import { getFirestore } from "firebase-admin/firestore";
 
 let app: App | null = null;
@@ -22,7 +22,26 @@ function adminApp(): App {
   return (app = initializeApp({ credential: cert(sa) }));
 }
 export const adb = () => getFirestore(adminApp());
-export const aauth = () => getAuth(adminApp());
+
+// Firebase ID tokens are checked with Google's public keys directly (jose), instead of
+// firebase-admin/auth, whose dependency chain fails to load on Netlify's function runtime.
+const PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "makeup-plug-256";
+let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
+async function verifyIdToken(token: string): Promise<{ uid: string; email?: string }> {
+  if (process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.FIRESTORE_EMULATOR_HOST) {
+    const d = decodeJwt(token); // emulator tokens are unsigned
+    if (!d.sub) throw new Error("bad token");
+    return { uid: d.sub, email: d.email as string | undefined };
+  }
+  jwks ??= createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
+  const { payload } = await jwtVerify(token, jwks, {
+    issuer: `https://securetoken.google.com/${PROJECT_ID}`,
+    audience: PROJECT_ID,
+    algorithms: ["RS256"],
+  });
+  if (!payload.sub) throw new Error("bad token");
+  return { uid: payload.sub, email: payload.email as string | undefined };
+}
 
 /** Signed-in user from the "Authorization: Bearer <Firebase ID token>" header, or null. */
 export async function requestUser(req: Request): Promise<{ uid: string; email?: string } | null> {
@@ -30,7 +49,7 @@ export async function requestUser(req: Request): Promise<{ uid: string; email?: 
   const token = h.startsWith("Bearer ") ? h.slice(7) : "";
   if (!token) return null;
   try {
-    const d = await aauth().verifyIdToken(token);
+    const d = await verifyIdToken(token);
     return { uid: d.uid, email: d.email };
   } catch {
     return null;
