@@ -2,33 +2,18 @@
 import Link from "next/link";
 import { useNav } from "@/lib/nav";
 import { useEffect, useState } from "react";
-import { myOrders, signIn, signOut, signUp } from "@/lib/db";
-import { fmtDateTime, ugx, validEmail } from "@/lib/format";
+import { myOrders, signOut, subscribe } from "@/lib/db";
+import { fmtDateTime, ugx } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import type { Order } from "@/lib/types";
-import { Spinner } from "../ui";
-import { GoogleButton } from "../auth";
+import { AuthPanel } from "../auth";
 
 export default function AccountPage() {
   const { user, refreshUser, toast } = useStore();
   const router = useNav();
-  const [mode, setMode] = useState<"in" | "up">("in");
-  const [f, setF] = useState({ name: "", email: "", password: "" });
-  const [busy, setBusy] = useState(false);
+  const [joined, setJoined] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
   useEffect(() => { if (user?.role === "customer") myOrders(user.email).then(setOrders); }, [user]);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validEmail(f.email)) return toast("Enter a valid email.", "err");
-    setBusy(true);
-    try {
-      const u = mode === "in" ? await signIn(f.email.trim(), f.password) : await signUp(f.name.trim(), f.email.trim(), f.password);
-      await refreshUser();
-      toast(`Welcome${u.name ? ", " + u.name : ""}!`);
-      if (u.role === "admin") router.push("/admin");
-    } catch (err) { toast((err as Error).message, "err"); } finally { setBusy(false); }
-  };
 
   if (user) {
     return (
@@ -39,6 +24,12 @@ export default function AccountPage() {
           {user.role === "admin" && <Link href="/admin" className="btn btn-primary">Admin dashboard</Link>}
           <button className="btn btn-ghost" onClick={async () => { await signOut(); await refreshUser(); }}>Sign out</button>
         </div>
+        {user.role === "customer" && !joined && (
+          <div className="card mt-8 flex flex-wrap items-center justify-between gap-3 p-5">
+            <p className="text-sm">Get our offers, new arrivals and makeup tips by email.</p>
+            <button className="btn btn-ghost btn-sm" onClick={async () => { await subscribe(user.email); setJoined(true); toast("You're on our mailing list. Thank you!"); }}>Send me offers</button>
+          </div>
+        )}
         <h2 className="mt-12 text-3xl">Your orders</h2>
         {orders.length === 0 ? <p className="mt-3 text-cocoa/70">No orders yet. <Link href="/shop" className="underline">Visit the shop</Link>.</p> : (
           <ul className="mt-4 grid gap-3">
@@ -57,18 +48,10 @@ export default function AccountPage() {
   return (
     <section className="mx-auto max-w-md px-5 pb-24 pt-36 sm:px-8">
       <h1 className="text-center text-5xl">Sign in</h1>
-      <div className="card mt-8 grid gap-4 p-7 text-center">
-        <p className="text-sm text-cocoa/70">One tap with your Google account. No passwords, and your details fill in automatically when you book, enrol or shop.</p>
-        <GoogleButton />
+      <p className="mt-3 text-center text-sm text-cocoa/70">Use Google, or create an account with your email and a password. Your details fill in automatically when you book, enrol or shop.</p>
+      <div className="card mt-8 p-7">
+        <AuthPanel onDone={(u) => { if (u.role === "admin") router.push("/admin"); }} />
       </div>
-      <details className="mt-6 text-center text-sm text-cocoa/60">
-        <summary className="cursor-pointer">Staff sign-in</summary>
-        <form onSubmit={submit} className="card mt-4 grid gap-4 p-6 text-left">
-          <label className="field"><span>Email</span><input className="input" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" /></label>
-          <label className="field"><span>Password</span><input className="input" type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="current-password" /></label>
-          <button className="btn btn-primary" disabled={busy}>{busy ? <Spinner /> : "Sign in"}</button>
-        </form>
-      </details>
     </section>
   );
 }

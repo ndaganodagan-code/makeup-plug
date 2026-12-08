@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { placeOrder, saveMyPhone } from "@/lib/db";
-import { SignInGate } from "../auth";
+import { placeOrder, saveMyPhone, subscribe } from "@/lib/db";
+import { OffersBox, SignInGate } from "../auth";
 import { clean, ugx, validEmail, validPhone } from "@/lib/format";
 import { paymentsEnabled, startPayment } from "@/lib/payments";
 import { useStore } from "@/lib/store";
@@ -23,6 +23,7 @@ export default function CheckoutPage() {
   const [fulfilment, setFulfilment] = useState<"delivery" | "collection">("delivery");
   const [method, setMethod] = useState<Order["paymentMethod"]>("mtn");
   const [busy, setBusy] = useState(false);
+  const [offers, setOffers] = useState(false);
   const [order, setOrder] = useState<Order | null>(null);
   const [payState, setPayState] = useState<{ status: string; message: string } | null>(null);
   useEffect(() => { if (user) setF((x) => ({ ...x, name: x.name || user.name || "", email: user.email, phone: x.phone || user.phone || "" })); }, [user]);
@@ -46,6 +47,7 @@ export default function CheckoutPage() {
       });
       setOrder(o);
       clearCart();
+      if (offers && (f.email || user?.email)) subscribe(clean(f.email, 120) || user!.email).catch(() => undefined);
       if (user && f.phone !== user.phone) saveMyPhone(f.phone.replace(/\s/g, "")).then(refreshUser);
       if (method !== "on_delivery") {
         const r = await startPayment({ kind: "order", ref: o.ref, amount: o.total, method, customer: o.customer, title: `Order ${o.ref}` });
@@ -105,7 +107,7 @@ export default function CheckoutPage() {
     return (
       <section className="mx-auto max-w-md px-5 pb-24 pt-40 sm:px-8">
         <h1 className="text-center text-5xl">Checkout</h1>
-        <div className="card mt-8 p-7"><SignInGate why="Sign in with Google to place your order." >{null}</SignInGate></div>
+        <div className="card mt-8 p-7"><SignInGate why="Sign in or create an account to place your order." >{null}</SignInGate></div>
       </section>
     );
   }
@@ -178,6 +180,7 @@ export default function CheckoutPage() {
             <div className="flex justify-between"><span>{fulfilment === "delivery" ? "Delivery" : "Collection"}</span><span>{fee ? ugx(fee) : fulfilment === "delivery" ? "To be confirmed" : "Free"}</span></div>
             <div className="mt-2 flex justify-between text-xl font-medium"><span>Total</span><span>{ugx(total)}</span></div>
           </div>
+          <div className="mt-6"><OffersBox checked={offers} onChange={setOffers} /></div>
           <button className="btn btn-primary mt-6 w-full" disabled={busy}>{busy ? <Spinner /> : method === "on_delivery" ? "Place order" : `Place order & pay ${ugx(total)}`}</button>
           <p className="mt-3 flex items-center justify-center gap-2 text-xs text-cocoa/60">🔒 Payments processed securely in UGX</p>
         </aside>

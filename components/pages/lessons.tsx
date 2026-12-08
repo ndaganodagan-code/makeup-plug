@@ -120,7 +120,7 @@ export default function LessonsPage() {
                 <a href={wa.lessons(price)} target="_blank" rel="noopener" className="btn btn-wa mt-6"><Icon.wa className="h-4 w-4" />Continue on WhatsApp</a>
               </div>
             ) : (
-              <SignInGate why="Sign in with Google to enrol.">
+              <SignInGate why="Sign in or create an account to enrol.">
               <form onSubmit={submit} className="grid gap-4" noValidate>
                 <h2 className="text-4xl">Enrol for training</h2>
                 <p className="-mt-2 text-sm text-cocoa/70">Send your details and preferred dates. Course fee: {ugx(price)}.</p>

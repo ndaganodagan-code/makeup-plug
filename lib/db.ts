@@ -14,7 +14,7 @@ import {
 import { ref as sref, uploadBytes, getDownloadURL } from "firebase/storage";
 import {
   GoogleAuthProvider, createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup,
-  signOut as fbSignOut, updateProfile, type User,
+  signOut as fbSignOut, updateProfile, sendPasswordResetEmail, type User,
 } from "firebase/auth";
 import { fbAuth, fdb, firebaseConfigured, fstorage } from "./firebase";
 import {
@@ -395,6 +395,18 @@ export async function subscribe(email: string) {
   // Already subscribed => the rules refuse the overwrite; that's fine.
   await setDoc(doc(fdb(), "subscribers", id), { id, email: email.trim().toLowerCase(), createdAt: new Date().toISOString() }).catch(() => undefined);
 }
+export async function deleteSubscriber(id: string) {
+  if (isDemo) return local.remove("subscribers", id);
+  await deleteDoc(doc(fdb(), "subscribers", id));
+}
+/** Sends a "reset your password" email (email + password accounts). */
+export async function resetPassword(email: string) {
+  if (isDemo) return;
+  try { await sendPasswordResetEmail(fbAuth(), email.trim()); } catch (e) {
+    const code = (e as { code?: string })?.code || "";
+    if (!code.includes("user-not-found")) throw authError(e);
+  }
+}
 export const listSubscribers = (): Promise<Subscriber[]> => (isDemo ? delay(local.all("subscribers")) : fsList<Subscriber>("subscribers"));
 
 export async function sendContact(m: Pick<ContactMessage, "name" | "phone" | "email" | "message">) {
@@ -461,6 +473,8 @@ const authError = (e: unknown) => {
   if (code.includes("unauthorized-domain")) return new Error("Google sign-in isn't allowed on this web address yet. Add it in Firebase → Authentication → Settings → Authorized domains.");
   if (code.includes("operation-not-allowed")) return new Error("Google sign-in is switched off. Turn it on in Firebase → Authentication → Sign-in method.");
   if (code.includes("popup-blocked")) return new Error("Your browser blocked the Google window. Allow pop-ups for this site and try again.");
+  if (code.includes("weak-password")) return new Error("Use at least 8 characters for your password.");
+  if (code.includes("invalid-email")) return new Error("That email address doesn't look right.");
   if (code.includes("too-many-requests")) return new Error("Too many attempts. Please wait a minute and try again.");
   return new Error(`Could not sign in. Please try again.${code ? ` (${code})` : ""}`);
 };

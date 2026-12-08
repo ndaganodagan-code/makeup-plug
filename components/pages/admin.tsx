@@ -22,6 +22,7 @@ const TABS = [
   { id: "testimonials", label: "Testimonials", icon: "❝" },
   { id: "promotions", label: "Promotions", icon: "%" },
   { id: "content", label: "Site content", icon: "⚙" },
+  { id: "mailing", label: "Mailing list", icon: "@" },
   { id: "inbox", label: "Inbox", icon: "✉" },
 ];
 
@@ -95,6 +96,7 @@ export default function AdminPage() {
           {tab === "testimonials" && <S.Testimonials />}
           {tab === "promotions" && <S.Promotions />}
           {tab === "content" && <S.SettingsEditor />}
+          {tab === "mailing" && <S.MailingList />}
           {tab === "inbox" && <S.Inbox />}
         </div>
       </main>

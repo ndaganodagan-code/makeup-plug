@@ -648,9 +648,8 @@ export function SettingsEditor() {
 
 export function Inbox() {
   const { data: msgs, reload } = useData(db.listMessages);
-  const { data: subs } = useData(db.listSubscribers);
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+    <div className="grid gap-6">
       <Panel title="Contact messages">
         {!msgs?.length ? <Empty text="No messages yet." /> : (
           <ul className="grid gap-3">{msgs.map((m) => (
@@ -666,8 +665,46 @@ export function Inbox() {
           ))}</ul>
         )}
       </Panel>
-      <Panel title={`Newsletter (${subs?.length || 0})`} actions={<button className="btn btn-ghost btn-sm" onClick={() => download("subscribers.csv", toCSV((subs || []) as unknown as Record<string, unknown>[]))}>Export</button>}>
-        {!subs?.length ? <Empty text="No subscribers yet." /> : <ul className="grid gap-1 text-sm">{subs.map((s) => <li key={s.id} className="flex justify-between border-b border-brown/10 py-1.5"><span className="truncate">{s.email}</span><span className="text-xs text-cocoa/50">{fmtDate(s.createdAt)}</span></li>)}</ul>}
+    </div>
+  );
+}
+
+/* ======================= MAILING LIST ======================= */
+export function MailingList() {
+  const { data: subs, reload } = useData(db.listSubscribers);
+  const { toast } = useStore();
+  const [q, setQ] = useState("");
+  const list = (subs || []).filter((s) => s.email.includes(q.trim().toLowerCase()));
+  const copyAll = async () => {
+    const text = (subs || []).map((s) => s.email).join(", ");
+    try { await navigator.clipboard.writeText(text); toast(`Copied ${subs?.length || 0} emails.`); } catch { toast("Couldn't copy. Use Export instead.", "err"); }
+  };
+  return (
+    <div className="grid gap-6">
+      <Panel title={`${subs?.length || 0} ${subs?.length === 1 ? "person" : "people"} on your mailing list`} actions={<div className="flex flex-wrap gap-2">
+        <button className="btn btn-ghost btn-sm" onClick={copyAll} disabled={!subs?.length}>Copy all emails</button>
+        <button className="btn btn-primary btn-sm" disabled={!subs?.length} onClick={() => download(`mailing-list-${new Date().toISOString().slice(0, 10)}.csv`, toCSV((subs || []).map((s) => ({ email: s.email, joined: s.createdAt.slice(0, 10) }))))}>Export CSV</button>
+      </div>}>
+        <p className="mb-4 text-sm text-cocoa/70">Everyone here said yes to offers and news: through the newsletter box, the tick box when creating an account, at checkout, or on their account page.</p>
+        <input className="input mb-3" placeholder="Search emails" value={q} onChange={(e) => setQ(e.target.value)} />
+        {!list.length ? <Empty text={subs?.length ? "No match." : "No one yet. People join from the newsletter box, sign-up and checkout."} /> : (
+          <ul className="grid gap-1 text-sm">{list.map((s) => (
+            <li key={s.id} className="flex items-center justify-between gap-3 border-b border-brown/10 py-2">
+              <span className="min-w-0 truncate">{s.email}</span>
+              <span className="flex shrink-0 items-center gap-3"><span className="text-xs text-cocoa/50">{fmtDate(s.createdAt)}</span>
+                <button className="text-xs text-rose-700 underline" onClick={async () => { if (window.confirm?.(`Remove ${s.email} from the list?`) === false) return; await db.deleteSubscriber(s.id); reload(); }}>Remove</button></span>
+            </li>
+          ))}</ul>
+        )}
+      </Panel>
+      <Panel title="How to send a campaign">
+        <ol className="list-decimal space-y-2 pl-5 text-sm text-cocoa/80">
+          <li>Click <b>Export CSV</b> above.</li>
+          <li>Open a free account at <a className="underline" href="https://www.brevo.com" target="_blank" rel="noopener">brevo.com</a> (or Mailchimp). Go to Contacts, then Import contacts, and upload the file.</li>
+          <li>Create a campaign, design your email with photos and prices, and send. Brevo adds the unsubscribe link for you.</li>
+          <li>If someone unsubscribes in Brevo, also click <b>Remove</b> next to their email here.</li>
+        </ol>
+        <p className="mt-3 text-xs text-cocoa/60">Send from Brevo, not your Gmail. Gmail limits mass emails and they often land in spam.</p>
       </Panel>
     </div>
   );
