@@ -93,10 +93,10 @@ function Hero() {
 
 function Categories() {
   const cats = [
-    { title: "Makeup Services", text: "Simple to extra glam, mobile & photoshoot", href: "/services", img: IMG.printDress },
+    { title: "Makeup Services", text: "Simple to extra glam, mobile & photoshoot", href: "/services", img: IMG.editorialPink },
     { title: "Makeup Lessons", text: "Personal one-on-one full course", href: "/lessons", img: IMG.jewelryGlam },
     { title: "Handbags", text: "UGX 50,000 – 250,000", href: "/shop?dept=handbags", img: IMG.yellowGown },
-    { title: "Cosmetics", text: "Lips, face, eyes, brushes & skincare", href: "/shop?dept=cosmetics", img: IMG.closeupGlam },
+    { title: "Cosmetics", text: "Lips, face, eyes, brushes & skincare", href: "/shop?dept=cosmetics", img: IMG.editorialRose },
   ];
   return (
     <section id="discover" className="mx-auto max-w-[1320px] px-5 py-24 sm:px-8">
