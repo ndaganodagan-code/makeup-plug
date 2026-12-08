@@ -29,11 +29,12 @@ export default function AdminPage() {
   const { user, refreshUser } = useStore();
   const [tab, setTab] = useState("overview");
   const [checked, setChecked] = useState(false);
+  const [menu, setMenu] = useState(false);
   useEffect(() => { refreshUser().finally(() => setChecked(true)); }, [refreshUser]);
   useEffect(() => {
     const h = location.hash.slice(1); if (TABS.some((t) => t.id === h)) setTab(h);
   }, []);
-  const go = (t: string) => { setTab(t); history.replaceState(null, "", `#${t}`); window.scrollTo({ top: 0 }); };
+  const go = (t: string) => { setTab(t); setMenu(false); history.replaceState(null, "", `#${t}`); window.scrollTo({ top: 0 }); };
 
   if (!checked) return <div className="grid min-h-screen place-items-center"><Spinner /></div>;
   if (!user || user.role !== "admin") return <AdminLogin />;
@@ -46,10 +47,18 @@ export default function AdminPage() {
           <img src={IMG.mark} alt="" className="h-9" />
           <div className="leading-tight"><p className="font-[family-name:var(--font-script)] text-2xl text-gold-light">Makeup Plug</p><p className="text-[10px] tracking-[.3em] text-cream/50">ADMIN</p></div>
         </div>
-        <nav className="scroll-x gap-1 px-3 pb-3 lg:flex-col lg:overflow-visible lg:pb-6" aria-label="Admin">
+        {/* Phones: one button opens every section as a grid (the old sideways strip hid most of them). */}
+        <div className="px-3 pb-3 lg:hidden">
+          <button onClick={() => setMenu(!menu)} aria-expanded={menu}
+            className="flex w-full items-center justify-between rounded-xl bg-cream/10 px-4 py-3 text-sm">
+            <span className="flex items-center gap-3"><span className="w-4 text-center">{TABS.find((t) => t.id === tab)?.icon}</span>{TABS.find((t) => t.id === tab)?.label}</span>
+            <span className="text-gold-light">{menu ? "Close ✕" : `All sections (${TABS.length}) ▾`}</span>
+          </button>
+        </div>
+        <nav className={`${menu ? "grid" : "hidden"} max-h-[70vh] grid-cols-2 gap-1 overflow-y-auto px-3 pb-3 lg:flex lg:max-h-none lg:flex-col lg:overflow-visible lg:pb-6`} aria-label="Admin">
           {TABS.map((t) => (
             <button key={t.id} onClick={() => go(t.id)} aria-current={tab === t.id}
-              className={`flex items-center gap-3 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-left text-sm transition ${tab === t.id ? "bg-gold/20 text-gold-light" : "text-cream/70 hover:bg-cream/5 hover:text-cream"}`}>
+              className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm transition ${tab === t.id ? "bg-gold/20 text-gold-light" : "text-cream/70 hover:bg-cream/5 hover:text-cream"}`}>
               <span className="w-4 text-center opacity-80">{t.icon}</span>{t.label}
             </button>
           ))}

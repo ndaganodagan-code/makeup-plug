@@ -59,16 +59,16 @@ export default function ShopPage() {
     <>
       <PageHero kicker={hero.k} title={hero.t} text={hero.x} image={hero.img} />
       <section className="mx-auto max-w-[1320px] px-5 py-12 sm:px-8">
-        <div className="sticky top-20 z-20 -mx-2 rounded-[28px] bg-cream/90 p-3 shadow-[0_10px_40px_-30px_rgba(43,27,21,.5)] backdrop-blur-xl">
+        <div className="relative z-20 -mx-2 rounded-[28px] lg:sticky lg:top-20 bg-cream/90 p-3 shadow-[0_10px_40px_-30px_rgba(43,27,21,.5)] backdrop-blur-xl">
           <div className="flex flex-wrap items-center gap-3">
-            <label className="relative min-w-[200px] flex-1">
+            <label className="relative w-full flex-1 sm:w-auto sm:min-w-[200px]">
               <span className="sr-only">Search products</span>
               <Icon.search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gold" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products" className="input rounded-full pl-11" />
             </label>
             <label className="flex items-center gap-2 text-sm">
               <span className="whitespace-nowrap text-cocoa/70">Up to {ugx(limit)}</span>
-              <input type="range" min={10000} max={priceCap} step={5000} value={limit} onChange={(e) => setMaxPrice(Number(e.target.value))} className="w-32 accent-[#b68d40]" aria-label="Maximum price" />
+              <input type="range" min={10000} max={priceCap} step={5000} value={limit} onChange={(e) => setMaxPrice(Number(e.target.value))} className="w-24 accent-[#b68d40] sm:w-32" aria-label="Maximum price" />
             </label>
             <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="input w-auto rounded-full" aria-label="Sort by">
               <option value="new">Newest</option>
