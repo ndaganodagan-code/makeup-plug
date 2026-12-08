@@ -113,6 +113,9 @@ async function fsList<T>(coll: string, order = "createdAt", asc = false): Promis
   const snap = await getDocs(order ? query(c, orderBy(order, asc ? "asc" : "desc")) : c);
   return snap.docs.map((d) => ({ ...(d.data() as T), id: d.id }));
 }
+/** Until the owner clicks "Load starter content" in admin, show the built-in catalogue instead of an empty site. */
+const orDefault = <T,>(rows: T[], fallback: T[]) => (rows.length ? rows : fallback);
+const starterProducts = () => sampleProducts.filter((p) => p.group === "handbags");
 async function fsUpsert<T extends { id: string }>(coll: string, row: T): Promise<T> {
   await setDoc(doc(fdb(), coll, row.id), clean(row));
   return row;
@@ -168,7 +171,7 @@ export async function saveAvailability(a: Availability) {
 
 /* ---------------- services ---------------- */
 export async function listServices(includeInactive = false): Promise<Service[]> {
-  const rows = isDemo ? await delay(local.all("services")) : await fsList<Service>("services", "sort", true);
+  const rows = isDemo ? await delay(local.all("services")) : orDefault(await fsList<Service>("services", "sort", true), defaultServices);
   return rows.filter((s) => includeInactive || s.active).sort((a, b) => a.sort - b.sort);
 }
 export async function saveService(s: Service) {
@@ -180,7 +183,7 @@ export async function deleteService(id: string) {
 
 /* ---------------- categories & products ---------------- */
 export async function listCategories(): Promise<Category[]> {
-  return isDemo ? delay(local.all("categories")) : fsList<Category>("categories", "name", true);
+  return isDemo ? delay(local.all("categories")) : fsList<Category>("categories", "name", true).then((r) => orDefault(r, defaultCategories));
 }
 export async function saveCategory(c: Category) {
   return isDemo ? local.upsert("categories", c) : fsUpsert("categories", c);
@@ -189,13 +192,14 @@ export async function deleteCategory(id: string) {
   return isDemo ? local.remove("categories", id) : fsDelete("categories", id);
 }
 export async function listProducts(opts: { group?: Product["group"]; includeInactive?: boolean } = {}): Promise<Product[]> {
-  const rows = isDemo ? await delay(local.all("products")) : await fsList<Product>("products");
+  const rows = isDemo ? await delay(local.all("products")) : orDefault(await fsList<Product>("products"), starterProducts());
   return rows.filter((p) => (opts.includeInactive || p.active) && (!opts.group || p.group === opts.group));
 }
 export async function getProduct(slug: string): Promise<Product | null> {
   if (isDemo) return delay(local.all("products").find((p) => p.slug === slug || p.id === slug) || null);
   const snap = await getDocs(query(collection(fdb(), "products"), where("slug", "==", slug), limit(1)));
   const data = snap.docs[0] ? { ...(snap.docs[0].data() as Product), id: snap.docs[0].id } : null;
+  if (!data && (await getDocs(query(collection(fdb(), "products"), limit(1)))).empty) return starterProducts().find((p) => p.slug === slug || p.id === slug) || null;
   return data;
 }
 export async function saveProduct(p: Product) {
@@ -354,7 +358,7 @@ export const deleteLedger = (id: string) => (isDemo ? local.remove("ledger", id)
 
 /* ---------------- gallery, testimonials, promotions ---------------- */
 export async function listGallery(): Promise<GalleryImage[]> {
-  const rows = isDemo ? await delay(local.all("gallery")) : await fsList<GalleryImage>("gallery", "sort", true);
+  const rows = isDemo ? await delay(local.all("gallery")) : orDefault(await fsList<GalleryImage>("gallery", "sort", true), defaultGallery);
   return rows.sort((a, b) => a.sort - b.sort);
 }
 export const saveGalleryImage = (g: GalleryImage) => (isDemo ? local.upsert("gallery", g) : fsUpsert("gallery", g));
