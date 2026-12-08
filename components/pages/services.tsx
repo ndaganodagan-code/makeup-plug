@@ -14,7 +14,7 @@ export default function ServicesPage() {
   const [book, setBook] = useState<Service | null>(null);
   return (
     <>
-      <PageHero kicker="Makeup services" title="Look flawless. Feel unstoppable." text="Four signature services, priced clearly in UGX. Book online in under a minute; we confirm every appointment personally." image={IMG.bridalPortrait}>
+      <PageHero kicker="Makeup services" title="Look flawless. Feel unstoppable." text="Four signature services, priced clearly in UGX. Book online in under a minute; we confirm every appointment personally." image={IMG.redStunning}>
         <a href="#book" className="btn btn-gold">See prices & book</a>
       </PageHero>
       <section id="book" className="mx-auto max-w-[1320px] px-5 py-20 sm:px-8">

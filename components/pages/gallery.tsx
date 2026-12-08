@@ -13,7 +13,7 @@ export default function GalleryPage() {
   const shown = useMemo(() => (data || []).filter((g) => cat === "All" || g.category === cat), [data, cat]);
   return (
     <>
-      <PageHero kicker="Beauty gallery" title="Every face tells a story" text="Bridal, graduation, photoshoot and everyday glam created by The Makeup Plug 256." image={IMG.bridalStanding} />
+      <PageHero kicker="Beauty gallery" title="Every face tells a story" text="Bridal, graduation, photoshoot and everyday glam created by The Makeup Plug 256." image={IMG.traditionalBride1} />
       <section className="mx-auto max-w-[1320px] px-5 py-14 sm:px-8">
         <div className="scroll-x justify-start gap-2 sm:flex-wrap sm:justify-center">
           {["All", ...GALLERY_CATEGORIES].map((c) => <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}

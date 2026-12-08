@@ -27,7 +27,7 @@ export default function ContactPage() {
   ];
   return (
     <>
-      <PageHero kicker="Get in touch" title="We'd love to glam you" text="Questions about a booking, training or an order? Message us and we'll get back to you quickly." image={IMG.bridalPortrait} />
+      <PageHero kicker="Get in touch" title="We'd love to glam you" text="Questions about a booking, training or an order? Message us and we'll get back to you quickly." image={IMG.birthdayRed} />
       <section className="mx-auto max-w-[1240px] px-5 py-16 sm:px-8">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {cards.map((c, i) => (

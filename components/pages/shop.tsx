@@ -50,10 +50,10 @@ export default function ShopPage() {
   }, [products, cat, limit, only, q, sort]);
 
   const hero = group === "handbags"
-    ? { k: "Handbags", t: "Carry your confidence", x: "Ladies', shoulder, tote, crossbody and fashion handbags from UGX 50,000 to UGX 250,000.", img: IMG.bridalSeated }
+    ? { k: "Handbags", t: "Carry your confidence", x: "Ladies', shoulder, tote, crossbody and fashion handbags from UGX 50,000 to UGX 250,000.", img: IMG.editorialGems }
     : group === "cosmetics"
-      ? { k: "Cosmetics", t: "Beauty essentials, artist approved", x: "Foundation, lips, eyes, brushes, powders, skincare and accessories we love to use.", img: IMG.editorialRose }
-      : { k: "The boutique", t: "Shop handbags & cosmetics", x: "Mix handbags and beauty in one order. Delivery in Kampala or collect from Kooki Towers.", img: IMG.editorialPink };
+      ? { k: "Cosmetics", t: "Beauty essentials, artist approved", x: "Foundation, lips, eyes, brushes, powders, skincare and accessories we love to use.", img: IMG.naturalFloral }
+      : { k: "The boutique", t: "Shop handbags & cosmetics", x: "Mix handbags and beauty in one order. Delivery in Kampala or collect from Kooki Towers.", img: IMG.redDressSeated };
 
   return (
     <>

@@ -8,16 +8,16 @@ export default function AboutPage() {
   const { settings } = useStore();
   return (
     <>
-      <PageHero kicker="Our story" title="Beauty, style and confidence." image={IMG.naturalFloral} />
+      <PageHero kicker="Our story" title="Beauty, style and confidence." image={IMG.whiteRoses} />
       <section className="mx-auto grid max-w-[1240px] items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-2">
         <div className="relative mx-auto h-[560px] w-full max-w-md">
           <Reveal img className="arch absolute left-0 top-0 h-[85%] w-[72%]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={IMG.bridalSeated} alt="" className="h-full w-full object-cover" />
+            <img src={IMG.traditionalBride2} alt="" className="h-full w-full object-cover" />
           </Reveal>
           <Reveal img delay={250} className="absolute bottom-0 right-0 h-[48%] w-[48%] overflow-hidden rounded-full border-8 border-cream">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={IMG.glamSmoky} alt="" className="h-full w-full object-cover object-top" />
+            <img src={IMG.curlsGlam2} alt="" className="h-full w-full object-cover object-top" />
           </Reveal>
         </div>
         <div>

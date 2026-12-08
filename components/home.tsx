@@ -93,10 +93,10 @@ function Hero() {
 
 function Categories() {
   const cats = [
-    { title: "Makeup Services", text: "Simple to extra glam, mobile & photoshoot", href: "/services", img: IMG.editorialPink },
-    { title: "Makeup Lessons", text: "Personal one-on-one full course", href: "/lessons", img: IMG.editorialGems },
-    { title: "Handbags", text: "UGX 50,000 – 250,000", href: "/shop?dept=handbags", img: IMG.bridalSeated },
-    { title: "Cosmetics", text: "Lips, face, eyes, brushes & skincare", href: "/shop?dept=cosmetics", img: IMG.editorialRose },
+    { title: "Makeup Services", text: "Simple to extra glam, mobile & photoshoot", href: "/services", img: IMG.printDress },
+    { title: "Makeup Lessons", text: "Personal one-on-one full course", href: "/lessons", img: IMG.jewelryGlam },
+    { title: "Handbags", text: "UGX 50,000 – 250,000", href: "/shop?dept=handbags", img: IMG.yellowGown },
+    { title: "Cosmetics", text: "Lips, face, eyes, brushes & skincare", href: "/shop?dept=cosmetics", img: IMG.closeupGlam },
   ];
   return (
     <section id="discover" className="mx-auto max-w-[1320px] px-5 py-24 sm:px-8">
@@ -151,7 +151,7 @@ function Training() {
         <Reveal img className="relative mx-auto w-full max-w-md">
           <div className="arch aspect-[4/5]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={IMG.editorialGems} alt="Makeup artistry training" loading="lazy" className="h-full w-full object-cover" />
+            <img src={IMG.skinLikeButter} alt="Makeup artistry training" loading="lazy" className="h-full w-full object-cover" />
           </div>
         </Reveal>
         <div>
@@ -301,7 +301,7 @@ function Testimonials() {
 
 function Social() {
   const { settings } = useStore();
-  const tiles = [IMG.glamSmoky, IMG.editorialPink, IMG.bridalStanding, IMG.naturalFloral, IMG.editorialGems, IMG.bridalSeated];
+  const tiles = [IMG.radiantSmile, IMG.braidsWhite, IMG.brideVeil, IMG.rosesRed, IMG.hijabGlam, IMG.curlsGlam3];
   return (
     <section className="overflow-hidden bg-champagne/60 py-24">
       <div className="mx-auto max-w-[1320px] px-5 sm:px-8">

@@ -35,7 +35,7 @@ export default function LessonsPage() {
 
   return (
     <>
-      <PageHero kicker="Individual makeup training" title="THE MAKEUP PLUG – FULL MAKEUP COURSE" text={course?.description} image={IMG.editorialGems}>
+      <PageHero kicker="Individual makeup training" title="THE MAKEUP PLUG – FULL MAKEUP COURSE" text={course?.description} image={IMG.whiteFeathers}>
         <div className="flex flex-wrap items-center gap-5">
           <span className="text-gilt font-[family-name:var(--font-display)] text-5xl">{ugx(price)}</span>
           <a href="#enrol" className="btn btn-gold">Enrol now</a>
@@ -95,7 +95,7 @@ export default function LessonsPage() {
       <section id="enrol" className="mx-auto grid max-w-[1240px] items-start gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.2fr]">
         <Reveal img className="arch sticky top-28 mx-auto hidden aspect-[4/5] w-full max-w-md lg:block">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={IMG.editorialPink} alt="" className="h-full w-full object-cover" loading="lazy" />
+          <img src={IMG.birthdayWhite} alt="" className="h-full w-full object-cover" loading="lazy" />
         </Reveal>
         <Tilt max={3}>
           <div className="card p-6 sm:p-9">
