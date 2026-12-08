@@ -458,8 +458,11 @@ const authError = (e: unknown) => {
   if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("user-not-found")) return new Error("Email or password is incorrect.");
   if (code.includes("email-already-in-use")) return new Error("An account with this email already exists.");
   if (code.includes("popup-closed")) return new Error("Sign-in was cancelled.");
+  if (code.includes("unauthorized-domain")) return new Error("Google sign-in isn't allowed on this web address yet. Add it in Firebase → Authentication → Settings → Authorized domains.");
+  if (code.includes("operation-not-allowed")) return new Error("Google sign-in is switched off. Turn it on in Firebase → Authentication → Sign-in method.");
+  if (code.includes("popup-blocked")) return new Error("Your browser blocked the Google window. Allow pop-ups for this site and try again.");
   if (code.includes("too-many-requests")) return new Error("Too many attempts. Please wait a minute and try again.");
-  return new Error("Could not sign in. Please try again.");
+  return new Error(`Could not sign in. Please try again.${code ? ` (${code})` : ""}`);
 };
 export async function signIn(email: string, password: string): Promise<SessionUser> {
   if (isDemo) {
