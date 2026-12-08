@@ -18,6 +18,9 @@ function adminApp(): App {
   // On Firebase App Hosting (Google Cloud) the server already has credentials: no key needed.
   if (!raw) return (app = initializeApp({ projectId: process.env.GCLOUD_PROJECT || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "makeup-plug-256" }));
   const sa = JSON.parse(raw);
+  const want = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "makeup-plug-256";
+  if (sa.project_id && sa.project_id !== want)
+    throw new Error(`The server key is for Firebase project "${sa.project_id}", but the site uses "${want}". Generate a new key in the ${want} project and replace FIREBASE_SERVICE_ACCOUNT.`);
   if (sa.private_key) sa.private_key = String(sa.private_key).replace(/\\n/g, "\n");
   return (app = initializeApp({ credential: cert(sa) }));
 }
