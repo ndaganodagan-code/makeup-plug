@@ -2,10 +2,10 @@
 /**
  * Payments via Flutterwave (supports MTN Mobile Money, Airtel Money, Visa and Mastercard in UGX).
  * The browser only OPENS the checkout. A payment is marked paid ONLY by the server:
- * the `verify-payment` Supabase Edge Function (and the `flutterwave-webhook`) call
+ * the /api/verify-payment server route (and /api/flutterwave-webhook) call
  * Flutterwave's verify API with the secret key and check amount, currency and reference.
  */
-import { isDemo, sb } from "./db";
+import { isDemo, verifyPayment } from "./db";
 
 const FLW_KEY = process.env.NEXT_PUBLIC_FLW_PUBLIC_KEY || "";
 export const paymentsEnabled = !!FLW_KEY && !isDemo;
@@ -60,11 +60,9 @@ export async function startPayment(opts: {
         settled = true;
         try { modal.close(); } catch {}
         // Never trust the browser callback: ask the server to verify with Flutterwave.
-        const { data, error } = await sb().functions.invoke("verify-payment", {
-          body: { kind: opts.kind, ref: opts.ref, transaction_id: res.transaction_id },
-        });
-        if (error) return resolve({ status: "pending", message: "We received your payment attempt and are verifying it. You'll be notified shortly." });
-        const st = (data as { status?: string })?.status;
+        void res;
+        const st = await verifyPayment(opts.ref).catch(() => null);
+        if (!st) return resolve({ status: "pending", message: "We received your payment attempt and are verifying it. You'll be notified shortly." });
         if (st === "paid") resolve({ status: "paid", message: "Payment confirmed. Thank you!" });
         else if (st === "failed") resolve({ status: "failed", message: "Payment was not successful. You can try again or pay on WhatsApp." });
         else resolve({ status: "pending", message: "Payment is being verified. We'll confirm shortly." });

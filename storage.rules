@@ -1,0 +1,13 @@
+rules_version = '2';
+// Product, service and gallery photos: public to view, only admins can upload (images up to 10 MB).
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /media/{path=**} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('role', '') == 'admin'
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+  }
+}

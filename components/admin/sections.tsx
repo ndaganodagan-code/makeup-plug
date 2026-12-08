@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as db from "@/lib/db";
 import { fmtDate, fmtDateTime, ugx, localISODate } from "@/lib/format";
 import { GALLERY_CATEGORIES, LOW_STOCK } from "@/lib/seed";
@@ -15,6 +15,27 @@ import { Badge, Empty, ImageUpload, Panel, PhotoDropZone, Search, download, toCS
 const intl = (p: string) => p.replace(/\D/g, "").replace(/^0/, "256");
 
 /* ======================= OVERVIEW ======================= */
+/** Shown once on a brand-new Firebase database: loads the services, course, handbags and gallery. */
+function StarterContent() {
+  const [need, setNeed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { toast } = useStore();
+  useEffect(() => { db.needsStarterContent().then(setNeed).catch(() => {}); }, []);
+  if (!need) return null;
+  return (
+    <div className="rounded-[22px] border border-gold/40 bg-gold/10 p-5">
+      <p className="font-medium">Your database is empty.</p>
+      <p className="mt-1 text-sm text-cocoa/80">Load the 4 makeup services, the course, the 19 handbags with photos, the gallery and the opening times. You can edit everything afterwards.</p>
+      <button className="btn btn-primary btn-sm mt-3" disabled={busy} onClick={async () => {
+        setBusy(true);
+        try { await db.importStarterContent(); setNeed(false); toast("Starter content loaded."); window.dispatchEvent(new CustomEvent("mp-data", { detail: "*" })); }
+        catch (e) { toast((e as Error).message, "err"); }
+        setBusy(false);
+      }}>{busy ? "Loading…" : "Load starter content"}</button>
+    </div>
+  );
+}
+
 export function Overview({ go }: { go: (tab: string) => void }) {
   const { data: orders } = useData(db.listOrders);
   const { data: bookings } = useData(db.listBookings);
@@ -38,6 +59,7 @@ export function Overview({ go }: { go: (tab: string) => void }) {
   ];
   return (
     <div className="grid gap-6">
+      <StarterContent />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map((s) => (
           <button key={s.l} onClick={() => go(s.t)} className="pop rounded-[22px] bg-ivory p-5 text-left shadow-[0_20px_50px_-40px_rgba(43,27,21,.5)] transition hover:-translate-y-0.5">

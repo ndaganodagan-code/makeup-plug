@@ -1,0 +1,60 @@
+rules_version = '2';
+// The Makeup Plug 256. Customers never write prices, stock or payment status:
+// bookings, enrolments, orders and payment checks are created by the website's
+// server routes (/api/*) using the Admin SDK, which bypasses these rules.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && get(/databases/$(db)/documents/users/$(request.auth.uid)).data.get('role', '') == 'admin';
+    }
+    function onlyKeys(keys) { return request.resource.data.keys().hasOnly(keys); }
+    function str(v, max) { return v is string && v.size() <= max; }
+
+    // Public catalogue & settings: anyone reads, admins write.
+    match /services/{id}   { allow read: if true; allow write: if isAdmin(); }
+    match /categories/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /products/{id}   { allow read: if true; allow write: if isAdmin(); }
+    match /gallery/{id}    { allow read: if true; allow write: if isAdmin(); }
+    match /promotions/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /settings/{key}  { allow read: if true; allow write: if isAdmin(); }
+
+    // Reviews: anyone can submit one (unapproved); only approved ones are public.
+    match /testimonials/{id} {
+      allow read: if resource.data.approved == true || isAdmin();
+      allow create: if request.resource.data.approved == false
+        && onlyKeys(['id', 'name', 'text', 'rating', 'service', 'approved', 'createdAt'])
+        && str(request.resource.data.name, 80) && str(request.resource.data.text, 1000)
+        && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5;
+      allow update, delete: if isAdmin();
+    }
+
+    // Contact form & newsletter: write-once from the public, read by admins only.
+    match /messages/{id} {
+      allow create: if onlyKeys(['id', 'name', 'phone', 'email', 'message', 'createdAt', 'handled'])
+        && request.resource.data.handled == false
+        && str(request.resource.data.name, 80) && str(request.resource.data.message, 2000);
+      allow read, update, delete: if isAdmin();
+    }
+    match /subscribers/{id} {
+      allow create: if onlyKeys(['id', 'email', 'createdAt']) && str(request.resource.data.email, 120);
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Created by the server; customers can read their own, admins manage everything.
+    match /bookings/{id}   { allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid); allow update, delete: if isAdmin(); }
+    match /enrolments/{id} { allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid); allow update, delete: if isAdmin(); }
+    match /orders/{id}     { allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid); allow update, delete: if isAdmin(); }
+    match /payments/{id}   { allow read, write: if isAdmin(); }
+    match /ledger/{id}     { allow read, write: if isAdmin(); }
+
+    // Profiles: you can edit your own name/phone but never give yourself the admin role.
+    match /users/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid && !('role' in request.resource.data);
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.get('role', null) == resource.data.get('role', null);
+      allow update, delete: if isAdmin();
+    }
+  }
+}

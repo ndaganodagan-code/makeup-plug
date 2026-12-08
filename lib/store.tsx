@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CartItem, SiteSettings } from "./types";
-import { currentUser, getSettings, type SessionUser } from "./db";
+import { currentUser, getSettings, onUserChange, type SessionUser } from "./db";
 import { defaultSettings } from "./seed";
 
 type Toast = { id: number; text: string; tone: "ok" | "err" | "info" };
@@ -44,6 +44,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     loaded.current = true;
     getSettings().then(setSettings).catch(() => {});
     currentUser().then(setUser).catch(() => {});
+    const off = onUserChange(() => { currentUser().then(setUser).catch(() => {}); });
+    return off;
   }, []);
   useEffect(() => {
     if (!loaded.current) return;

@@ -6,6 +6,8 @@ const isFile = process.env.NEXT_PUBLIC_FILE_MODE === "1";
 const isStatic = process.env.STATIC_EXPORT === "1" || isFile;
 
 const nextConfig: NextConfig = {
+  // Server API routes are named route.api.ts so the static preview builds (no server) leave them out.
+  pageExtensions: isStatic ? ["tsx", "ts"] : ["tsx", "ts", "api.ts"],
   ...(isStatic ? { output: "export" as const, trailingSlash: !isFile } : {}),
   ...(isFile ? { assetPrefix: "." } : {}),
   images: { unoptimized: true },

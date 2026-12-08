@@ -71,7 +71,7 @@ export default function AdminPage() {
             <button className="btn btn-ghost btn-sm" onClick={async () => { await signOut(); await refreshUser(); }}>Sign out</button>
           </div>
         </div>
-        {isDemo && <p className="mb-6 rounded-2xl bg-gold/15 p-3 text-sm text-cocoa">Preview mode: changes are saved in this browser. Connect Supabase (see README) to make them live for every customer.</p>}
+        {isDemo && <p className="mb-6 rounded-2xl bg-gold/15 p-3 text-sm text-cocoa">Preview mode: changes are saved in this browser. Connect Firebase (see README) to make them live for every customer.</p>}
         <div key={tab} className="pop">
           {tab === "overview" && <S.Overview go={go} />}
           {tab === "bookings" && <S.Bookings />}

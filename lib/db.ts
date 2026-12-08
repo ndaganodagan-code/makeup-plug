@@ -1,12 +1,22 @@
 "use client";
 /**
  * Data layer. Two interchangeable backends:
- *  - Supabase (production) when NEXT_PUBLIC_SUPABASE_URL + ANON_KEY are set.
+ *  - Firebase (production) when the NEXT_PUBLIC_FIREBASE_* web config is set:
+ *    Firestore for data, Firebase Auth (Google + staff email), Storage for photos,
+ *    and the /api/* server routes for anything involving prices, stock or payments.
  *  - Local demo store (browser localStorage) otherwise, so the whole site and
  *    admin can be tried before the database is connected.
- * Pages only talk to the functions exported at the bottom of this file.
+ * Pages only talk to the functions exported from this file.
  */
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import {
+  collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, setDoc, updateDoc, where, writeBatch, increment,
+} from "firebase/firestore";
+import { ref as sref, uploadBytes, getDownloadURL } from "firebase/storage";
+import {
+  GoogleAuthProvider, createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup,
+  signOut as fbSignOut, updateProfile, type User,
+} from "firebase/auth";
+import { fbAuth, fdb, firebaseConfigured, fstorage } from "./firebase";
 import {
   defaultAvailability, defaultCategories, defaultCourse, defaultGallery, defaultPromotions,
   defaultServices, defaultSettings, defaultTestimonials, sampleProducts,
@@ -16,15 +26,7 @@ import type {
   OrderItem, LedgerEntry, Payment, PaymentStatus, Product, Promotion, Service, SiteSettings, Subscriber, Testimonial,
 } from "./types";
 
-const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
-export const isDemo = !(SB_URL && SB_KEY);
-
-let _sb: SupabaseClient | null = null;
-export function sb(): SupabaseClient {
-  if (!_sb) _sb = createClient(SB_URL, SB_KEY, { auth: { persistSession: true } });
-  return _sb;
-}
+export const isDemo = !firebaseConfigured;
 
 /* ---------------- helpers ---------------- */
 export const uid = () =>
@@ -43,18 +45,6 @@ export function slugify(s: string) {
   return s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_-]+/g, "-").slice(0, 80) || uid().slice(0, 8);
 }
 
-const snake = (k: string) => k.replace(/[A-Z]/g, (m) => "_" + m.toLowerCase());
-const camel = (k: string) => k.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
-function toRow(o: object): Record<string, unknown> {
-  const r: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(o)) if (v !== undefined) r[snake(k)] = v;
-  return r;
-}
-function fromRow<T>(o: Record<string, unknown>): T {
-  const r: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(o)) r[camel(k)] = v;
-  return r as T;
-}
 
 /* ---------------- local demo store ---------------- */
 const LS = "mp256:";
@@ -116,92 +106,103 @@ const local = {
 };
 const delay = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 120));
 
-/* generic Supabase helpers */
-async function sbList<T>(table: string, order = "created_at", asc = false): Promise<T[]> {
-  const { data, error } = await sb().from(table).select("*").order(order, { ascending: asc });
-  if (error) throw new Error(error.message);
-  return (data || []).map((r) => fromRow<T>(r));
+/* generic Firestore helpers (documents keep the same camelCase fields as the TypeScript types) */
+const clean = <T extends object>(o: T): T => JSON.parse(JSON.stringify(o)); // Firestore rejects undefined
+async function fsList<T>(coll: string, order = "createdAt", asc = false): Promise<T[]> {
+  const c = collection(fdb(), coll);
+  const snap = await getDocs(order ? query(c, orderBy(order, asc ? "asc" : "desc")) : c);
+  return snap.docs.map((d) => ({ ...(d.data() as T), id: d.id }));
 }
-async function sbUpsert<T extends object>(table: string, row: T): Promise<T> {
-  const { data, error } = await sb().from(table).upsert(toRow(row)).select().single();
-  if (error) throw new Error(error.message);
-  return fromRow<T>(data);
+async function fsUpsert<T extends { id: string }>(coll: string, row: T): Promise<T> {
+  await setDoc(doc(fdb(), coll, row.id), clean(row));
+  return row;
 }
-async function sbDelete(table: string, id: string) {
-  const { error } = await sb().from(table).delete().eq("id", id);
-  if (error) throw new Error(error.message);
+async function fsDelete(coll: string, id: string) {
+  await deleteDoc(doc(fdb(), coll, id));
 }
-async function sbSetting<T>(key: string, fallback: T): Promise<T> {
-  const { data } = await sb().from("site_settings").select("value").eq("key", key).maybeSingle();
-  return data?.value ? { ...fallback, ...(data.value as T) } : fallback;
+async function fsSetting<T>(key: string, fallback: T): Promise<T> {
+  const d = await getDoc(doc(fdb(), "settings", key));
+  return d.exists() ? { ...fallback, ...(d.data() as T) } : fallback;
 }
-async function sbSaveSetting(key: string, value: unknown) {
-  const { error } = await sb().from("site_settings").upsert({ key, value });
-  if (error) throw new Error(error.message);
+async function fsSaveSetting(key: string, value: object) {
+  await setDoc(doc(fdb(), "settings", key), clean(value));
+}
+/** Calls a server route (Vercel) with the signed-in user's ID token. */
+async function api<T>(path: string, body?: unknown): Promise<T> {
+  const token = await fbAuth().currentUser?.getIdToken().catch(() => undefined);
+  const res = await fetch(path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error || "Something went wrong. Please try again.");
+  return data as T;
 }
 
 /* ---------------- settings ---------------- */
 export async function getSettings(): Promise<SiteSettings> {
   if (isDemo) return delay({ ...defaultSettings, ...lsGet<Partial<SiteSettings>>("settings", {}) });
-  return sbSetting("site", defaultSettings);
+  return fsSetting("site", defaultSettings);
 }
 export async function saveSettings(s: SiteSettings) {
   if (isDemo) return lsSet("settings", s);
-  return sbSaveSetting("site", s);
+  return fsSaveSetting("site", s);
 }
 export async function getCourse(): Promise<CourseSettings> {
   if (isDemo) return delay({ ...defaultCourse, ...lsGet<Partial<CourseSettings>>("course", {}) });
-  return sbSetting("course", defaultCourse);
+  return fsSetting("course", defaultCourse);
 }
 export async function saveCourse(c: CourseSettings) {
   if (isDemo) return lsSet("course", c);
-  return sbSaveSetting("course", c);
+  return fsSaveSetting("course", c);
 }
 export async function getAvailability(): Promise<Availability> {
   if (isDemo) return delay(lsGet("availability", defaultAvailability));
-  return sbSetting("availability", defaultAvailability);
+  return fsSetting("availability", defaultAvailability);
 }
 export async function saveAvailability(a: Availability) {
   if (isDemo) return lsSet("availability", a);
-  return sbSaveSetting("availability", a);
+  return fsSaveSetting("availability", a);
 }
 
 /* ---------------- services ---------------- */
 export async function listServices(includeInactive = false): Promise<Service[]> {
-  const rows = isDemo ? await delay(local.all("services")) : await sbList<Service>("services", "sort", true);
+  const rows = isDemo ? await delay(local.all("services")) : await fsList<Service>("services", "sort", true);
   return rows.filter((s) => includeInactive || s.active).sort((a, b) => a.sort - b.sort);
 }
 export async function saveService(s: Service) {
-  return isDemo ? local.upsert("services", s) : sbUpsert("services", s);
+  return isDemo ? local.upsert("services", s) : fsUpsert("services", s);
 }
 export async function deleteService(id: string) {
-  return isDemo ? local.remove("services", id) : sbDelete("services", id);
+  return isDemo ? local.remove("services", id) : fsDelete("services", id);
 }
 
 /* ---------------- categories & products ---------------- */
 export async function listCategories(): Promise<Category[]> {
-  return isDemo ? delay(local.all("categories")) : sbList<Category>("categories", "name", true);
+  return isDemo ? delay(local.all("categories")) : fsList<Category>("categories", "name", true);
 }
 export async function saveCategory(c: Category) {
-  return isDemo ? local.upsert("categories", c) : sbUpsert("categories", c);
+  return isDemo ? local.upsert("categories", c) : fsUpsert("categories", c);
 }
 export async function deleteCategory(id: string) {
-  return isDemo ? local.remove("categories", id) : sbDelete("categories", id);
+  return isDemo ? local.remove("categories", id) : fsDelete("categories", id);
 }
 export async function listProducts(opts: { group?: Product["group"]; includeInactive?: boolean } = {}): Promise<Product[]> {
-  const rows = isDemo ? await delay(local.all("products")) : await sbList<Product>("products");
+  const rows = isDemo ? await delay(local.all("products")) : await fsList<Product>("products");
   return rows.filter((p) => (opts.includeInactive || p.active) && (!opts.group || p.group === opts.group));
 }
 export async function getProduct(slug: string): Promise<Product | null> {
   if (isDemo) return delay(local.all("products").find((p) => p.slug === slug || p.id === slug) || null);
-  const { data } = await sb().from("products").select("*").eq("slug", slug).maybeSingle();
-  return data ? fromRow<Product>(data) : null;
+  const snap = await getDocs(query(collection(fdb(), "products"), where("slug", "==", slug), limit(1)));
+  const data = snap.docs[0] ? { ...(snap.docs[0].data() as Product), id: snap.docs[0].id } : null;
+  return data;
 }
 export async function saveProduct(p: Product) {
-  return isDemo ? local.upsert("products", p) : sbUpsert("products", p);
+  return isDemo ? local.upsert("products", p) : fsUpsert("products", p);
 }
 export async function deleteProduct(id: string) {
-  return isDemo ? local.remove("products", id) : sbDelete("products", id);
+  return isDemo ? local.remove("products", id) : fsDelete("products", id);
 }
 
 /* ---------------- bookings ---------------- */
@@ -211,15 +212,13 @@ export async function createBooking(b: Omit<Booking, "id" | "ref" | "status" | "
     local.upsert("bookings", booking);
     return delay(booking);
   }
-  const { data, error } = await sb().rpc("create_booking", { payload: toRow(b) });
-  if (error) throw new Error(error.message);
-  return fromRow<Booking>(data);
+  return api<Booking>("/api/booking", b);
 }
 export async function listBookings(): Promise<Booking[]> {
-  return isDemo ? delay(local.all("bookings")) : sbList<Booking>("bookings");
+  return isDemo ? delay(local.all("bookings")) : fsList<Booking>("bookings");
 }
 export async function updateBooking(b: Booking) {
-  return isDemo ? local.upsert("bookings", b) : sbUpsert("bookings", b);
+  return isDemo ? local.upsert("bookings", b) : fsUpsert("bookings", b);
 }
 /** Slots already taken on a date (pending or confirmed), to hide them from customers. */
 export async function takenSlots(date: string): Promise<string[]> {
@@ -228,8 +227,7 @@ export async function takenSlots(date: string): Promise<string[]> {
       .filter((b) => b.date === date && ["pending", "confirmed", "rescheduled"].includes(b.status))
       .map((b) => b.time);
   }
-  const { data } = await sb().rpc("taken_slots", { d: date });
-  return (data || []) as string[];
+  return api<string[]>(`/api/slots?date=${encodeURIComponent(date)}`).catch(() => []);
 }
 
 /* ---------------- enrolments ---------------- */
@@ -239,15 +237,13 @@ export async function createEnrolment(e: Pick<Enrolment, "name" | "phone" | "ema
     local.upsert("enrolments", en);
     return delay(en);
   }
-  const { data, error } = await sb().rpc("create_enrolment", { payload: toRow(e) });
-  if (error) throw new Error(error.message);
-  return fromRow<Enrolment>(data);
+  return api<Enrolment>("/api/enrol", e);
 }
 export async function listEnrolments(): Promise<Enrolment[]> {
-  return isDemo ? delay(local.all("enrolments")) : sbList<Enrolment>("lesson_enrolments");
+  return isDemo ? delay(local.all("enrolments")) : fsList<Enrolment>("enrolments");
 }
 export async function updateEnrolment(e: Enrolment) {
-  return isDemo ? local.upsert("enrolments", e) : sbUpsert("lesson_enrolments", e);
+  return isDemo ? local.upsert("enrolments", e) : fsUpsert("enrolments", e);
 }
 
 /* ---------------- orders ---------------- */
@@ -295,32 +291,24 @@ export async function placeOrder(input: PlaceOrderInput): Promise<Order> {
     local.upsert("orders", order);
     return delay(order);
   }
-  const { data, error } = await sb().rpc("place_order", {
-    items: input.items.map((i) => ({ product_id: i.productId, variant: i.variant ?? null, qty: i.qty })),
-    customer: input.customer,
-    fulfilment: input.fulfilment,
-    payment_method: input.paymentMethod,
-  });
-  if (error) throw new Error(error.message);
-  return fromRow<Order>(data);
+  return api<Order>("/api/order", input);
 }
 /** Public lookup needs the reference AND the phone number used, so orders can't be enumerated. */
 export async function getOrder(ref: string, phone?: string): Promise<Order | null> {
   if (isDemo) return delay(local.all("orders").find((o) => o.ref === ref) || null);
-  const { data, error } = await sb().rpc("get_order", { order_ref: ref, phone: phone || "" });
-  if (error || !data || !data.ref) return null;
-  return fromRow<Order>(data);
+  const o = await api<Order | null>("/api/order-lookup", { ref, phone: phone || "" }).catch(() => null);
+  return o && o.ref ? o : null;
 }
 export async function listOrders(): Promise<Order[]> {
-  return isDemo ? delay(local.all("orders")) : sbList<Order>("orders");
+  return isDemo ? delay(local.all("orders")) : fsList<Order>("orders");
 }
 export async function updateOrder(o: Order) {
-  return isDemo ? local.upsert("orders", o) : sbUpsert("orders", o);
+  return isDemo ? local.upsert("orders", o) : fsUpsert("orders", o);
 }
 
 /* ---------------- payments ---------------- */
 export async function listPayments(): Promise<Payment[]> {
-  return isDemo ? delay(local.all("payments")) : sbList<Payment>("payments");
+  return isDemo ? delay(local.all("payments")) : fsList<Payment>("payments");
 }
 /** Admin manual verification (e.g. Mobile Money paid to the business line, checked on the statement). */
 export async function recordManualPayment(p: { kind: Payment["kind"]; ref: string; amount: number; method: string; transactionId: string; status: PaymentStatus }) {
@@ -338,46 +326,59 @@ export async function recordManualPayment(p: { kind: Payment["kind"]; ref: strin
     }
     return row;
   }
-  const { error } = await sb().rpc("admin_record_payment", { payload: toRow(row) });
-  if (error) throw new Error(error.message);
+  // Admin only (enforced by firestore.rules): store the payment and update what it pays for, together.
+  const coll = p.kind === "order" ? "orders" : p.kind === "booking" ? "bookings" : "enrolments";
+  const target = await getDocs(query(collection(fdb(), coll), where("ref", "==", p.ref), limit(1)));
+  if (!target.docs[0]) throw new Error(`No ${p.kind} found with reference ${p.ref}.`);
+  const b = writeBatch(fdb());
+  b.set(doc(fdb(), "payments", row.id), clean({ ...row, verifiedBy: fbAuth().currentUser?.uid }));
+  b.update(target.docs[0].ref, p.kind === "enrolment"
+    ? { paymentStatus: p.status, amountPaid: increment(p.status === "paid" ? p.amount : 0) }
+    : { paymentStatus: p.status });
+  await b.commit();
   return row;
+}
+
+/** Ask the server to check a Flutterwave payment (the server talks to Flutterwave with the secret key). */
+export async function verifyPayment(ref: string): Promise<"paid" | "failed" | "pending"> {
+  const r = await api<{ status: "paid" | "failed" | "pending" }>("/api/verify-payment", { ref });
+  return r.status;
 }
 
 /* ---------------- bookkeeping ---------------- */
 export async function listLedger(): Promise<LedgerEntry[]> {
-  return isDemo ? delay(local.all("ledger")) : sbList<LedgerEntry>("ledger_entries", "date");
+  return isDemo ? delay(local.all("ledger")) : fsList<LedgerEntry>("ledger", "date");
 }
-export const saveLedger = (e: LedgerEntry) => (isDemo ? local.upsert("ledger", e) : sbUpsert("ledger_entries", e));
-export const deleteLedger = (id: string) => (isDemo ? local.remove("ledger", id) : sbDelete("ledger_entries", id));
+export const saveLedger = (e: LedgerEntry) => (isDemo ? local.upsert("ledger", e) : fsUpsert("ledger", e));
+export const deleteLedger = (id: string) => (isDemo ? local.remove("ledger", id) : fsDelete("ledger", id));
 
 /* ---------------- gallery, testimonials, promotions ---------------- */
 export async function listGallery(): Promise<GalleryImage[]> {
-  const rows = isDemo ? await delay(local.all("gallery")) : await sbList<GalleryImage>("gallery_images", "sort", true);
+  const rows = isDemo ? await delay(local.all("gallery")) : await fsList<GalleryImage>("gallery", "sort", true);
   return rows.sort((a, b) => a.sort - b.sort);
 }
-export const saveGalleryImage = (g: GalleryImage) => (isDemo ? local.upsert("gallery", g) : sbUpsert("gallery_images", g));
-export const deleteGalleryImage = (id: string) => (isDemo ? local.remove("gallery", id) : sbDelete("gallery_images", id));
+export const saveGalleryImage = (g: GalleryImage) => (isDemo ? local.upsert("gallery", g) : fsUpsert("gallery", g));
+export const deleteGalleryImage = (id: string) => (isDemo ? local.remove("gallery", id) : fsDelete("gallery", id));
 
 export async function listTestimonials(all = false): Promise<Testimonial[]> {
-  const rows = isDemo ? await delay(local.all("testimonials")) : await sbList<Testimonial>("testimonials");
+  const rows = isDemo ? await delay(local.all("testimonials")) : (all ? await fsList<Testimonial>("testimonials", "") : (await getDocs(query(collection(fdb(), "testimonials"), where("approved", "==", true)))).docs.map((d) => ({ ...(d.data() as Testimonial), id: d.id })));
   return rows.filter((t) => all || t.approved);
 }
-export const saveTestimonial = (t: Testimonial) => (isDemo ? local.upsert("testimonials", t) : sbUpsert("testimonials", t));
-export const deleteTestimonial = (id: string) => (isDemo ? local.remove("testimonials", id) : sbDelete("testimonials", id));
+export const saveTestimonial = (t: Testimonial) => (isDemo ? local.upsert("testimonials", t) : fsUpsert("testimonials", t));
+export const deleteTestimonial = (id: string) => (isDemo ? local.remove("testimonials", id) : fsDelete("testimonials", id));
 /** Customers can submit a review; it shows only after the admin approves it. */
 export async function submitReview(t: Pick<Testimonial, "name" | "text" | "rating" | "service">) {
   const row: Testimonial = { ...t, id: uid(), approved: false };
   if (isDemo) return local.upsert("testimonials", row);
-  const { error } = await sb().from("testimonials").insert(toRow({ ...t, approved: false }));
-  if (error) throw new Error(error.message);
+  await setDoc(doc(fdb(), "testimonials", row.id), clean({ ...row, approved: false, createdAt: new Date().toISOString() }));
 }
 
 export async function listPromotions(all = false): Promise<Promotion[]> {
-  const rows = isDemo ? await delay(local.all("promotions")) : await sbList<Promotion>("promotions");
+  const rows = isDemo ? await delay(local.all("promotions")) : await fsList<Promotion>("promotions", "");
   return rows.filter((p) => all || p.active);
 }
-export const savePromotion = (p: Promotion) => (isDemo ? local.upsert("promotions", p) : sbUpsert("promotions", p));
-export const deletePromotion = (id: string) => (isDemo ? local.remove("promotions", id) : sbDelete("promotions", id));
+export const savePromotion = (p: Promotion) => (isDemo ? local.upsert("promotions", p) : fsUpsert("promotions", p));
+export const deletePromotion = (id: string) => (isDemo ? local.remove("promotions", id) : fsDelete("promotions", id));
 
 /* ---------------- newsletter & contact ---------------- */
 export async function subscribe(email: string) {
@@ -386,18 +387,19 @@ export async function subscribe(email: string) {
     if (!all.some((s) => s.email === email)) local.upsert("subscribers", { id: uid(), email, createdAt: new Date().toISOString() });
     return;
   }
-  const { error } = await sb().from("newsletter_subscribers").insert({ email });
-  if (error && !error.message.includes("duplicate")) throw new Error(error.message);
+  const id = email.trim().toLowerCase().replace(/[^a-z0-9@._-]/g, "");
+  // Already subscribed => the rules refuse the overwrite; that's fine.
+  await setDoc(doc(fdb(), "subscribers", id), { id, email: email.trim().toLowerCase(), createdAt: new Date().toISOString() }).catch(() => undefined);
 }
-export const listSubscribers = (): Promise<Subscriber[]> => (isDemo ? delay(local.all("subscribers")) : sbList<Subscriber>("newsletter_subscribers"));
+export const listSubscribers = (): Promise<Subscriber[]> => (isDemo ? delay(local.all("subscribers")) : fsList<Subscriber>("subscribers"));
 
 export async function sendContact(m: Pick<ContactMessage, "name" | "phone" | "email" | "message">) {
   if (isDemo) return local.upsert("messages", { ...m, id: uid(), createdAt: new Date().toISOString(), handled: false });
-  const { error } = await sb().from("contact_messages").insert(toRow(m));
-  if (error) throw new Error(error.message);
+  const id = uid();
+  await setDoc(doc(fdb(), "messages", id), clean({ ...m, id, createdAt: new Date().toISOString(), handled: false }));
 }
-export const listMessages = (): Promise<ContactMessage[]> => (isDemo ? delay(local.all("messages")) : sbList<ContactMessage>("contact_messages"));
-export const updateMessage = (m: ContactMessage) => (isDemo ? local.upsert("messages", m) : sbUpsert("contact_messages", m));
+export const listMessages = (): Promise<ContactMessage[]> => (isDemo ? delay(local.all("messages")) : fsList<ContactMessage>("messages"));
+export const updateMessage = (m: ContactMessage) => (isDemo ? local.upsert("messages", m) : fsUpsert("messages", m));
 
 /* ---------------- image uploads ---------------- */
 /** Resize in the browser, then store (Supabase Storage in production, data URL in demo). */
@@ -409,9 +411,9 @@ export async function uploadImage(file: File, folder: string): Promise<string> {
     return await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(blob); });
   }
   const path = `${folder}/${Date.now()}-${uid().slice(0, 8)}.webp`;
-  const { error } = await sb().storage.from("media").upload(path, blob, { contentType: "image/webp", upsert: false });
-  if (error) throw new Error(error.message);
-  return sb().storage.from("media").getPublicUrl(path).data.publicUrl;
+  const r = sref(fstorage(), `media/${path}`);
+  await uploadBytes(r, blob, { contentType: "image/webp", cacheControl: "public,max-age=31536000" });
+  return getDownloadURL(r);
 }
 async function resizeImage(file: File, max: number, quality: number): Promise<Blob> {
   const bmp = await createImageBitmap(file);
@@ -428,12 +430,33 @@ export interface SessionUser { id: string; email: string; name?: string; phone?:
 
 export async function currentUser(): Promise<SessionUser | null> {
   if (isDemo) return lsGet<SessionUser | null>("session", null);
-  const { data } = await sb().auth.getUser();
-  if (!data.user) return null;
-  const { data: prof } = await sb().from("profiles").select("role, full_name, phone").eq("id", data.user.id).maybeSingle();
-  const meta = data.user.user_metadata || {};
-  return { id: data.user.id, email: data.user.email || "", name: prof?.full_name || meta.full_name || meta.name || undefined, phone: prof?.phone || undefined, avatar: meta.avatar_url, role: prof?.role === "admin" ? "admin" : "customer" };
+  const auth = fbAuth();
+  await auth.authStateReady();
+  return auth.currentUser ? sessionFrom(auth.currentUser) : null;
 }
+/** Profile lives in users/{uid}. `role` can only be set to "admin" in the Firebase console (rules forbid it here). */
+async function sessionFrom(u: User): Promise<SessionUser> {
+  const ref = doc(fdb(), "users", u.uid);
+  const snap = await getDoc(ref).catch(() => null);
+  const prof = (snap?.exists() ? snap.data() : null) as { role?: string; name?: string; phone?: string } | null;
+  if (!snap?.exists()) {
+    await setDoc(ref, { email: u.email || "", name: u.displayName || "", createdAt: new Date().toISOString() }).catch(() => undefined);
+  }
+  return { id: u.uid, email: u.email || "", name: prof?.name || u.displayName || undefined, phone: prof?.phone || undefined, avatar: u.photoURL || undefined, role: prof?.role === "admin" ? "admin" : "customer" };
+}
+/** Fires whenever someone signs in or out (used to refresh the header and admin). */
+export function onUserChange(cb: () => void): () => void {
+  if (isDemo) return () => {};
+  return onAuthStateChanged(fbAuth(), () => cb());
+}
+const authError = (e: unknown) => {
+  const code = (e as { code?: string })?.code || "";
+  if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("user-not-found")) return new Error("Email or password is incorrect.");
+  if (code.includes("email-already-in-use")) return new Error("An account with this email already exists.");
+  if (code.includes("popup-closed")) return new Error("Sign-in was cancelled.");
+  if (code.includes("too-many-requests")) return new Error("Too many attempts. Please wait a minute and try again.");
+  return new Error("Could not sign in. Please try again.");
+};
 export async function signIn(email: string, password: string): Promise<SessionUser> {
   if (isDemo) {
     const role = email === DEMO_ADMIN.email && password === DEMO_ADMIN.password ? "admin" : "customer";
@@ -446,11 +469,10 @@ export async function signIn(email: string, password: string): Promise<SessionUs
     const u: SessionUser = { id: "admin", email, name: "Admin", role };
     lsSet("session", u); return u;
   }
-  const { error } = await sb().auth.signInWithPassword({ email, password });
-  if (error) throw new Error(error.message);
-  const u = await currentUser();
-  if (!u) throw new Error("Could not sign in.");
-  return u;
+  try {
+    const c = await signInWithEmailAndPassword(fbAuth(), email, password);
+    return sessionFrom(c.user);
+  } catch (e) { throw authError(e); }
 }
 export async function signUp(name: string, email: string, password: string): Promise<SessionUser> {
   if (password.length < 8) throw new Error("Use at least 8 characters for your password.");
@@ -461,11 +483,13 @@ export async function signUp(name: string, email: string, password: string): Pro
     const u: SessionUser = { id: email, email, name, role: "customer" };
     lsSet("session", u); return u;
   }
-  const { error } = await sb().auth.signUp({ email, password, options: { data: { full_name: name } } });
-  if (error) throw new Error(error.message);
-  return (await currentUser()) || { id: "", email, name, role: "customer" };
+  try {
+    const c = await createUserWithEmailAndPassword(fbAuth(), email, password);
+    await updateProfile(c.user, { displayName: name });
+    return sessionFrom(c.user);
+  } catch (e) { throw authError(e); }
 }
-/** Google sign-in. Production: real Google OAuth via Supabase. Preview mode: simulated with the name/email given. */
+/** Google sign-in. Production: real Google popup via Firebase Auth. Preview mode: simulated with the name/email given. */
 export async function signInWithGoogle(demo?: { name: string; email: string }): Promise<SessionUser | null> {
   if (isDemo) {
     if (!demo) return null;
@@ -473,9 +497,12 @@ export async function signInWithGoogle(demo?: { name: string; email: string }): 
     const u: SessionUser = { id: demo.email, email: demo.email, name: demo.name, phone: prev?.email === demo.email ? prev.phone : lsGet<Record<string, string>>("phones", {})[demo.email], role: "customer" };
     lsSet("session", u); return u;
   }
-  const { error } = await sb().auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.href } });
-  if (error) throw new Error(error.message);
-  return null; // browser is redirected to Google
+  try {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    const c = await signInWithPopup(fbAuth(), provider);
+    return sessionFrom(c.user);
+  } catch (e) { throw authError(e); }
 }
 /** Remember the customer's phone so they never type it again. */
 export async function saveMyPhone(phone: string) {
@@ -486,20 +513,49 @@ export async function saveMyPhone(phone: string) {
     const phones = lsGet<Record<string, string>>("phones", {}); phones[u.email] = phone; lsSet("phones", phones);
     return;
   }
-  const { data } = await sb().auth.getUser();
-  if (data.user) await sb().from("profiles").update({ phone }).eq("id", data.user.id);
+  const u = fbAuth().currentUser;
+  if (u) await updateDoc(doc(fdb(), "users", u.uid), { phone }).catch(() => undefined);
 }
 export async function signOut() {
   if (isDemo) return lsSet("session", null);
-  await sb().auth.signOut();
+  await fbSignOut(fbAuth());
 }
 export const demoAdminHint = DEMO_ADMIN;
 
 /** Customer's own orders (matched by email). */
 export async function myOrders(email: string): Promise<Order[]> {
   if (isDemo) return local.all("orders").filter((o) => o.customer.email?.toLowerCase() === email.toLowerCase());
-  const { data } = await sb().from("orders").select("*").order("created_at", { ascending: false });
-  return (data || []).map((r) => fromRow<Order>(r));
+  const u = fbAuth().currentUser;
+  if (!u) return [];
+  const snap = await getDocs(query(collection(fdb(), "orders"), where("userId", "==", u.uid)));
+  return snap.docs.map((d) => d.data() as Order).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** First run on Firebase: copy the built-in services, course, handbags, gallery and settings into Firestore (admin only). */
+export async function needsStarterContent(): Promise<boolean> {
+  if (isDemo) return false;
+  const snap = await getDocs(query(collection(fdb(), "services"), limit(1)));
+  return snap.empty;
+}
+export async function importStarterContent() {
+  if (isDemo) return;
+  const db = fdb();
+  const rows: [string, { id: string }][] = [
+    ...defaultServices.map((r) => ["services", r] as [string, { id: string }]),
+    ...defaultCategories.map((r) => ["categories", r] as [string, { id: string }]),
+    ...sampleProducts.filter((p) => p.group === "handbags").map((r) => ["products", r] as [string, { id: string }]),
+    ...defaultGallery.map((r) => ["gallery", r] as [string, { id: string }]),
+  ];
+  for (let i = 0; i < rows.length; i += 400) {
+    const b = writeBatch(db);
+    for (const [c, r] of rows.slice(i, i + 400)) b.set(doc(db, c, r.id), clean(r));
+    await b.commit();
+  }
+  const b = writeBatch(db);
+  b.set(doc(db, "settings", "site"), clean(defaultSettings));
+  b.set(doc(db, "settings", "course"), clean(defaultCourse));
+  b.set(doc(db, "settings", "availability"), clean(defaultAvailability));
+  await b.commit();
 }
 
 export function resetDemo() {

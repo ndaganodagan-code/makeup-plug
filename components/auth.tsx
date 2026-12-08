@@ -22,7 +22,12 @@ export function GoogleButton({ className = "" }: { className?: string }) {
   const go = async () => {
     if (isDemo) return setOpen(true);
     setBusy(true);
-    try { await signInWithGoogle(); } catch (e) { toast((e as Error).message, "err"); setBusy(false); }
+    try {
+      const u = await signInWithGoogle();
+      await refreshUser();
+      if (u) toast(`Welcome, ${(u.name || "").split(" ")[0] || "back"}!`);
+    } catch (e) { toast((e as Error).message, "err"); }
+    setBusy(false);
   };
   const demoSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,7 +42,7 @@ export function GoogleButton({ className = "" }: { className?: string }) {
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="Continue with Google">
         <form onSubmit={demoSubmit} className="grid gap-4">
-          <p className="rounded-2xl bg-champagne/60 p-3 text-xs">Preview mode: real Google sign-in switches on when the site is connected to Supabase. For now, type the name and Gmail address to try it.</p>
+          <p className="rounded-2xl bg-champagne/60 p-3 text-xs">Preview mode: real Google sign-in switches on when the site is connected to Firebase. For now, type the name and Gmail address to try it.</p>
           <label className="field"><span>Name</span><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoComplete="name" /></label>
           <label className="field"><span>Gmail address</span><input className="input" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" /></label>
           <button className="btn btn-primary">Sign in</button>
