@@ -13,7 +13,7 @@ let app: App | null = null;
 function adminApp(): App {
   if (app) return app;
   if (getApps()[0]) return (app = getApps()[0]!);
-  if (process.env.FIRESTORE_EMULATOR_HOST) return (app = initializeApp({ projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID }));
+  if (process.env.FIRESTORE_EMULATOR_HOST) return (app = initializeApp({ projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "makeup-plug-256" }));
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
   // On Firebase App Hosting (Google Cloud) the server already has credentials: no key needed.
   if (!raw) return (app = initializeApp({ projectId: process.env.GCLOUD_PROJECT || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "makeup-plug-256" }));
@@ -64,8 +64,7 @@ export async function isAdmin(uid: string) {
 }
 
 export function makeRef(prefix: string) {
-  const d = new Date();
-  const ymd = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+  const ymd = new Date(Date.now() + 3 * 3600_000).toISOString().slice(2, 10).replace(/-/g, ""); // Kampala date (UTC+3)
   const rnd = Math.random().toString(36).slice(2, 7).toUpperCase();
   return `${prefix}-${ymd}-${rnd}`;
 }

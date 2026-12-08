@@ -132,6 +132,7 @@ async function fsSaveSetting(key: string, value: object) {
 }
 /** Calls a server route (Vercel) with the signed-in user's ID token. */
 async function api<T>(path: string, body?: unknown): Promise<T> {
+  await fbAuth().authStateReady().catch(() => undefined); // right after a page load, wait for the saved sign-in
   const token = await fbAuth().currentUser?.getIdToken().catch(() => undefined);
   const res = await fetch(path, {
     method: body === undefined ? "GET" : "POST",

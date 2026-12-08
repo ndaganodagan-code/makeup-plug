@@ -18,7 +18,10 @@ function Track() {
   const [busy, setBusy] = useState(false);
   const find = async (e?: React.FormEvent) => {
     e?.preventDefault(); if (!ref.trim()) return;
-    setBusy(true); setOrder(await getOrder(ref.trim().toUpperCase(), phone.replace(/\s/g, ""))); setBusy(false);
+    setBusy(true);
+    const o = await getOrder(ref.trim().toUpperCase(), phone.replace(/\s/g, ""));
+    // Opened from a link without a phone: only show "not found" after the customer has typed their phone.
+    setOrder(o || (e || phone ? null : undefined)); setBusy(false);
   };
   useEffect(() => { if (params.get("ref")) find(); /* eslint-disable-next-line */ }, []);
   const stepIdx = order ? (order.status === "collected" ? 4 : STEPS.indexOf(order.status)) : -1;
