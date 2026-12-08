@@ -39,7 +39,7 @@ Admin login in preview mode: `admin@demo.local` / `plug256`.
    - Upgrade to the **Blaze** plan (needed for Storage), then *Build → Storage*: get started.
    - Deploy the security rules: `npx firebase-tools deploy --only firestore:rules,storage --project <project-id>`
    - *Project settings → General → Your apps*: add a **Web app** and copy its config into the `NEXT_PUBLIC_FIREBASE_*` variables.
-   - *Project settings → Service accounts → Generate new private key*: paste the whole JSON into `FIREBASE_SERVICE_ACCOUNT` (Vercel only, never in the code).
+   - *Project settings → Service accounts → Generate new private key*: paste the whole JSON into `FIREBASE_SERVICE_ACCOUNT` (Netlify or Vercel env vars, never in the code). The key must come from the makeup-plug-256 project, and the site must be redeployed after changing it.
 2. **Payments** → open a [Flutterwave](https://flutterwave.com/ug) business account (MTN MoMo, Airtel Money, Visa, Mastercard in UGX).
    Set `NEXT_PUBLIC_FLW_PUBLIC_KEY`, `FLW_SECRET_KEY` and `FLW_SECRET_HASH` (any long random text) in Vercel.
    In Flutterwave → Settings → Webhooks: URL `https://<your-domain>/api/flutterwave-webhook`, secret hash = `FLW_SECRET_HASH`.
