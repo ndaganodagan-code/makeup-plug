@@ -6,7 +6,7 @@ import { useNav } from "@/lib/nav";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore, useData } from "@/lib/store";
 import { isDemo, listProducts, listServices, subscribe } from "@/lib/db";
-import { ugx, validEmail } from "@/lib/format";
+import { ugx, priceRange, validEmail } from "@/lib/format";
 import { wa } from "@/lib/whatsapp";
 import { IMG } from "@/lib/seed";
 import { Icon, PhotoPlaceholder, Spinner } from "./ui";
@@ -237,7 +237,7 @@ function SearchOverlay() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={s.image} alt="" className="h-14 w-14 rounded-xl object-cover object-top" />
               <span className="flex-1"><span className="block font-medium">{s.name}</span><span className="text-xs text-cocoa/60">Makeup service</span></span>
-              <span className="text-sm text-gold-deep">{ugx(s.price)}</span>
+              <span className="text-sm text-gold-deep">{priceRange(s)}</span>
             </button>
           ))}
           {results.p.map((p) => (

@@ -5,6 +5,7 @@ export interface Service {
   slug: string;
   name: string;
   price: number;
+  priceMax?: number; // optional top of a price range, e.g. Outdoor Plan 120k–150k
   tagline: string;
   description: string;
   inclusions: string[];

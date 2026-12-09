@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import * as db from "@/lib/db";
-import { fmtDate, fmtDateTime, ugx, localISODate } from "@/lib/format";
+import { fmtDate, fmtDateTime, ugx, priceRange, localISODate } from "@/lib/format";
 import { GALLERY_CATEGORIES, LOW_STOCK } from "@/lib/seed";
 import { useData, useStore } from "@/lib/store";
 import type {
@@ -204,7 +204,7 @@ export function Services() {
             {s.image ? <img src={s.image} alt="" className="h-24 w-20 rounded-xl object-cover object-top" /> : <div className="placeholder-art h-24 w-20 rounded-xl" />}
             <div className="flex-1">
               <p className="font-medium">{s.name} {!s.active && <Badge s="cancelled" />}</p>
-              <p className="text-sm text-gold-deep">{ugx(s.price)}</p>
+              <p className="text-sm text-gold-deep">{priceRange(s)}</p>
               <p className="line-clamp-2 text-xs text-cocoa/60">{s.description}</p>
               <div className="mt-2 flex gap-2">
                 <button className="btn btn-ghost btn-sm !min-h-9" onClick={() => setEdit(s)}>Edit</button>
@@ -227,6 +227,7 @@ function ServiceForm({ s, onSave }: { s: Service; onSave: (s: Service) => void }
       <label className="field"><span>Name</span><input className="input" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></label>
       <div className="grid grid-cols-2 gap-3">
         <label className="field"><span>Price (UGX)</span><input type="number" min={0} className="input" value={v.price} onChange={(e) => setV({ ...v, price: Number(e.target.value) })} /></label>
+        <label className="field"><span>Up to (UGX, optional for a price range)</span><input type="number" min={0} className="input" value={v.priceMax || ""} onChange={(e) => setV({ ...v, priceMax: Number(e.target.value) || undefined })} /></label>
         <label className="field"><span>Display order</span><input type="number" className="input" value={v.sort} onChange={(e) => setV({ ...v, sort: Number(e.target.value) })} /></label>
       </div>
       <label className="field"><span>Tagline</span><input className="input" value={v.tagline} onChange={(e) => setV({ ...v, tagline: e.target.value })} /></label>

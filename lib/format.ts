@@ -1,4 +1,7 @@
 export const ugx = (n: number) => "UGX " + Math.round(n).toLocaleString("en-UG");
+/** "UGX 120,000 – 150,000" when a service has a price range, otherwise "UGX 50,000". */
+export const priceRange = (s: { price: number; priceMax?: number }) =>
+  s.priceMax && s.priceMax > s.price ? `${ugx(s.price)} – ${Math.round(s.priceMax).toLocaleString("en-UG")}` : ugx(s.price);
 export const fmtDate = (iso: string) => {
   const d = iso.length === 10 ? new Date(iso + "T00:00:00") : new Date(iso);
   return d.toLocaleDateString("en-UG", { weekday: "short", day: "numeric", month: "short", year: "numeric" });

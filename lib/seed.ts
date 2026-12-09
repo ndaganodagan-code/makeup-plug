@@ -117,8 +117,9 @@ export const defaultServices: Service[] = [
   {
     id: "svc-desired-location",
     slug: "desired-location",
-    name: "Desired Location – We Come to You",
+    name: "Outdoor Plan",
     price: 120000,
+    priceMax: 150000,
     tagline: "Our mobile makeup service.",
     description:
       "Enjoy professional makeup services at your preferred location. We bring the beauty experience to you, whether at home, a hotel or your event venue.",
@@ -129,7 +130,7 @@ export const defaultServices: Service[] = [
       "Professional finishing and setting",
       "Makeup service at your preferred location",
     ],
-    image: IMG.bridePearls,
+    image: IMG.brideVeil,
     isMobile: true,
     active: true,
     sort: 3,

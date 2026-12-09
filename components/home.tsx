@@ -301,7 +301,7 @@ function Testimonials() {
 
 function Social() {
   const { settings } = useStore();
-  const tiles = [IMG.radiantSmile, IMG.braidsWhite, IMG.brideVeil, IMG.rosesRed, IMG.hijabGlam, IMG.curlsGlam3];
+  const tiles = [IMG.radiantSmile, IMG.braidsWhite, IMG.bridePearls, IMG.rosesRed, IMG.hijabGlam, IMG.curlsGlam3];
   return (
     <section className="overflow-hidden bg-champagne/60 py-24">
       <div className="mx-auto max-w-[1320px] px-5 sm:px-8">
@@ -344,7 +344,7 @@ export default function Home() {
       <Hero />
       <PromoBar />
       <div className="border-y border-brown/10 bg-ivory text-cocoa">
-        <Marquee items={["Simple Glam", "Extra Glam", "We Come to You", "Photoshoot Makeup", "Bridal Glam", "Makeup Lessons", "Handbags", "Cosmetics"]} />
+        <Marquee items={["Simple Glam", "Extra Glam", "Outdoor Plan", "Photoshoot Makeup", "Bridal Glam", "Makeup Lessons", "Handbags", "Cosmetics"]} />
       </div>
       <Categories />
       <Services />

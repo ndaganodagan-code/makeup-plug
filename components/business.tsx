@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { createBooking, getAvailability, saveMyPhone, takenSlots } from "@/lib/db";
 import { SignInGate } from "./auth";
-import { clean, fmtDate, localISODate, ugx, validPhone } from "@/lib/format";
+import { clean, fmtDate, localISODate, ugx, priceRange, validPhone } from "@/lib/format";
 import { startPayment, paymentsEnabled } from "@/lib/payments";
 import { useStore } from "@/lib/store";
 import type { Availability, Booking, GalleryImage, Product, Service } from "@/lib/types";
@@ -23,7 +23,7 @@ export function ServiceCard({ s, i, onBook }: { s: Service; i: number; onBook: (
             <img src={s.image} alt={`${s.name} makeup by The Makeup Plug 256`} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-[1.6s] ease-[var(--ease-lux)] group-hover:scale-110" />
             <div className="absolute inset-0 bg-gradient-to-t from-espresso/70 via-transparent to-transparent" />
             {s.isMobile && <span className="badge absolute left-1/2 top-6 -translate-x-1/2 bg-cream/90 text-espresso"><Icon.pin className="h-3 w-3" />We come to you</span>}
-            <p className="absolute inset-x-0 bottom-5 text-center font-[family-name:var(--font-display)] text-3xl text-cream">{ugx(s.price)}</p>
+            <p className={`absolute inset-x-0 bottom-5 text-center font-[family-name:var(--font-display)] text-cream ${s.priceMax ? "text-2xl" : "text-3xl"}`}>{priceRange(s)}</p>
           </div>
           <div className="flex flex-1 flex-col px-3 pb-3 pt-5">
             <h3 className="text-[1.75rem]">{s.name}</h3>
@@ -117,10 +117,10 @@ export function BookingForm({ service, onDone }: { service: Service; onDone?: ()
           <div className="flex justify-between gap-4"><dt className="text-cocoa/60">Service</dt><dd>{done.serviceName}</dd></div>
           <div className="flex justify-between gap-4"><dt className="text-cocoa/60">When</dt><dd>{fmtDate(done.date)} · {done.time}</dd></div>
           {done.location && <div className="flex justify-between gap-4"><dt className="text-cocoa/60">Location</dt><dd className="text-right">{done.location}</dd></div>}
-          <div className="flex justify-between gap-4"><dt className="text-cocoa/60">Price</dt><dd>{ugx(done.price)}</dd></div>
+          <div className="flex justify-between gap-4"><dt className="text-cocoa/60">Price</dt><dd>{service.priceMax && service.priceMax > service.price ? <>{priceRange(service)}<span className="block text-xs text-cocoa/60">Final price confirmed with you</span></> : ugx(done.price)}</dd></div>
           <div className="flex justify-between gap-4"><dt className="text-cocoa/60">Status</dt><dd><span className="badge bg-champagne">Awaiting confirmation</span></dd></div>
         </dl>
-        {paymentsEnabled && !payMsg && (
+        {paymentsEnabled && !payMsg && !(service.priceMax && service.priceMax > service.price) && (
           <div className="mt-6">
             <p className="text-sm text-cocoa/70">Pay now to secure your slot (optional):</p>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
@@ -147,7 +147,7 @@ export function BookingForm({ service, onDone }: { service: Service; onDone?: ()
           <p className="text-xs uppercase tracking-widest text-brown">{service.isMobile ? "Mobile makeup service" : "Studio appointment"}</p>
           <p className="font-[family-name:var(--font-display)] text-2xl">{service.name}</p>
         </div>
-        <p className="font-[family-name:var(--font-display)] text-2xl text-gold-deep">{ugx(service.price)}</p>
+        <p className="font-[family-name:var(--font-display)] text-2xl text-gold-deep">{priceRange(service)}</p>
       </div>
       {service.isMobile && <p className="-mt-2 text-xs text-cocoa/70">We come to your home, hotel or venue. The price shown is the full service price; no transport charge is added automatically.</p>}
 
@@ -191,8 +191,8 @@ export function BookingForm({ service, onDone }: { service: Service; onDone?: ()
         )}
         <label className="field sm:col-span-2"><span>Additional instructions</span><textarea className="input" placeholder="Occasion, look inspiration, skin concerns, number of people…" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
       </fieldset>
-      <button className="btn btn-primary w-full" disabled={busy}>{busy ? <Spinner /> : <>Request booking · {ugx(service.price)}</>}</button>
-      <p className="text-center text-xs text-cocoa/60">Your appointment is confirmed once we approve it. Prefer chatting? <a className="underline" href={wa.service(service.name, service.price)} target="_blank" rel="noopener">Book on WhatsApp</a></p>
+      <button className="btn btn-primary w-full" disabled={busy}>{busy ? <Spinner /> : <>Request booking · {priceRange(service)}</>}</button>
+      <p className="text-center text-xs text-cocoa/60">Your appointment is confirmed once we approve it. Prefer chatting? <a className="underline" href={wa.service(service.name, priceRange(service))} target="_blank" rel="noopener">Book on WhatsApp</a></p>
     </form>
     </SignInGate>
   );

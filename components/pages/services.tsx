@@ -3,7 +3,7 @@ import { useState } from "react";
 import { listServices } from "@/lib/db";
 import { IMG } from "@/lib/seed";
 import { useData } from "@/lib/store";
-import { ugx } from "@/lib/format";
+import { ugx, priceRange } from "@/lib/format";
 import { wa } from "@/lib/whatsapp";
 import type { Service } from "@/lib/types";
 import { BookingModal, ServiceCard } from "../business";
@@ -30,7 +30,7 @@ export default function ServicesPage() {
               <Reveal key={s.id} delay={i * 80} className="card p-7">
                 <div className="flex items-baseline justify-between gap-4">
                   <h3 className="text-3xl">{s.name}</h3>
-                  <span className="whitespace-nowrap font-[family-name:var(--font-display)] text-2xl text-gold-deep">{ugx(s.price)}</span>
+                  <span className="whitespace-nowrap font-[family-name:var(--font-display)] text-2xl text-gold-deep">{priceRange(s)}</span>
                 </div>
                 {s.isMobile && <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-blush/60 px-3 py-1 text-xs"><Icon.pin className="h-3.5 w-3.5" />Mobile service: we come to your home, hotel or venue</p>}
                 <ul className="mt-5 grid gap-2 sm:grid-cols-2">
@@ -38,7 +38,7 @@ export default function ServicesPage() {
                 </ul>
                 <div className="mt-6 flex flex-wrap gap-3">
                   <button className="btn btn-primary btn-sm" onClick={() => setBook(s)}>Book {s.name.split(" –")[0]}</button>
-                  <a className="btn btn-ghost btn-sm" href={wa.service(s.name, s.price)} target="_blank" rel="noopener"><Icon.wa className="h-4 w-4" />Enquire</a>
+                  <a className="btn btn-ghost btn-sm" href={wa.service(s.name, priceRange(s))} target="_blank" rel="noopener"><Icon.wa className="h-4 w-4" />Enquire</a>
                 </div>
               </Reveal>
             ))}
