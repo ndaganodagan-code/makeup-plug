@@ -37,6 +37,8 @@ export const IMG = {
   softGlamRed: asset("/images/work/soft-glam-red.webp"),
   yellowGown: asset("/images/work/yellow-gown.webp"),
   birthdayRed: asset("/images/work/birthday-red.webp"),
+  champagneGown: asset("/images/work/champagne-gown.webp"),
+  champagneSeated: asset("/images/work/champagne-seated.webp"),
   logo: asset("/images/logo.webp"),
   mark: asset("/images/logo-mark.webp"),
 };

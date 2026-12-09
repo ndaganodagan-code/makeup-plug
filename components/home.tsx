@@ -70,13 +70,13 @@ function Hero() {
           <div className="fade-in absolute bottom-[4%] left-0 h-[42%] w-[34%]" style={{ "--d": ".8s" } as CSSProperties} data-depth="-12">
             <div className="arch float h-full w-full border-4 border-cream shadow-2xl" style={{ "--r": "-4deg" } as CSSProperties}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={IMG.editorialRose} alt="" className="h-full w-full object-cover" />
+              <img src={IMG.champagneSeated} alt="" className="h-full w-full object-cover object-top" />
             </div>
           </div>
           <div className="fade-in absolute right-0 top-[18%] h-[34%] w-[30%]" style={{ "--d": "1s" } as CSSProperties} data-depth="16">
             <div className="float-2 h-full w-full overflow-hidden rounded-full border-4 border-cream shadow-2xl" style={{ "--r": "5deg" } as CSSProperties}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={IMG.bridalPortrait} alt="" className="h-full w-full object-cover object-top" />
+              <img src={IMG.closeupGlam} alt="" className="h-full w-full object-cover object-top" />
             </div>
           </div>
           <div className="fade-in absolute bottom-[10%] right-[4%]" style={{ "--d": "1.2s" } as CSSProperties} data-depth="-8"><Seal /></div>
@@ -94,7 +94,7 @@ function Hero() {
 function Categories() {
   const cats = [
     { title: "Makeup Services", text: "Simple to extra glam, mobile & photoshoot", href: "/services", img: IMG.editorialPink },
-    { title: "Makeup Lessons", text: "Personal one-on-one full course", href: "/lessons", img: IMG.jewelryGlam },
+    { title: "Makeup Lessons", text: "Personal one-on-one full course", href: "/lessons", img: IMG.champagneGown },
     { title: "Handbags", text: "UGX 50,000 – 250,000", href: "/shop?dept=handbags", img: IMG.yellowGown },
     { title: "Cosmetics", text: "Lips, face, eyes, brushes & skincare", href: "/shop?dept=cosmetics", img: IMG.editorialRose },
   ];
