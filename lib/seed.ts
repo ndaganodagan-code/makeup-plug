@@ -130,7 +130,7 @@ export const defaultServices: Service[] = [
       "Professional finishing and setting",
       "Makeup service at your preferred location",
     ],
-    image: IMG.brideVeil,
+    image: IMG.printDress,
     isMobile: true,
     active: true,
     sort: 3,
